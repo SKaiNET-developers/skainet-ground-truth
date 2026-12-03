@@ -71,6 +71,10 @@ The PyTorch portion of this repository includes several test suites under `pytor
 - TS-009: Optimizers (optimizer cases)
   - Covers: SGD, Adam, AdamW, RMSprop, Adagrad, Adadelta and Adamax against `torch.optim`,
     the value after every step
+- TS-010: Transposed convolution
+  - Covers: `conv_transpose2d` over stride, padding, output padding, dilation, groups and bias
+- TS-011: Group normalization
+  - Covers: `group_norm` with 1 to 6 groups, with and without weight and bias, eps, rank 3
 
 To run all suites at once:
 - `cd pytorch && gt src results`
