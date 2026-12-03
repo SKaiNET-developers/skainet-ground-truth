@@ -75,6 +75,21 @@ The PyTorch portion of this repository includes several test suites under `pytor
   - Covers: `conv_transpose2d` over stride, padding, output padding, dilation, groups and bias
 - TS-011: Group normalization
   - Covers: `group_norm` with 1 to 6 groups, with and without weight and bias, eps, rank 3
+- TS-012: Silero VAD (model cases)
+  - Covers: the speech probabilities of the pinned `silero_vad.onnx` against ONNX Runtime,
+    1050 frames with the state carried from frame to frame
+  - Note: requires `onnxruntime` and network access once, for the model file
 
 To run all suites at once:
 - `cd pytorch && gt src results`
+
+## llama.cpp Test Suites Overview
+
+The [`llamacpp`](llamacpp/README.md) module holds the suites whose reference is llama.cpp. It
+has its own runner, which works like `gt`, and its own Docker image.
+
+- TS-101: GGUF dequantization
+  - Covers: the constant tables of the IQ and MXFP4 decoders, and raw blocks with the floats
+    llama.cpp decodes from them, for 27 quantized types
+
+To run them: see [`llamacpp/README.md`](llamacpp/README.md).

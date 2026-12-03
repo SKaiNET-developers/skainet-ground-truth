@@ -1,7 +1,8 @@
 # GGUF fixture contract
 
 This document is the stable, explicit contract between however these fixtures are
-*produced* (today: `gradienttracer` + this repo's PyTorch test suites, run in Docker) and
+*produced* (today: `gradienttracer` + this repo's PyTorch test suites, and the `llamacpp`
+module with its own runner, both run in Docker) and
 however they're *consumed* (today: SKaiNET's `skainet-test/skainet-test-groundtruth`
 Kotlin module). It exists so the two sides can agree on the file format without either
 one reading the other's source — the actual precondition for this content moving to a
@@ -33,6 +34,8 @@ consumers.
 
 All tensor data is written as F32, little-endian, row-major (converted from whatever the
 source PyTorch tensor's dtype was via `__convert_to_f32__`/`__ensure_little_endian__`).
+The exception is the `llamacpp` module, whose cases hold bytes and exact float bits; see
+"Dequantization cases" and "Table cases".
 
 ## Metadata keys
 
@@ -113,6 +116,45 @@ Rules a consumer can rely on:
 - The reference computes in float32. An absolute and a relative tolerance of `1e-5` are enough.
 - A consumer should fail on an optimizer name or an `op.*` key it does not know, instead of
   ignoring it.
+
+## Dequantization cases
+
+A file whose `general.name` starts with `dequantize.` is a *dequantization case*. It comes from
+the `llamacpp` module, not from PyTorch: the reference is llama.cpp's own `dequantize_row_*`.
+Layout and naming are the same as above. The encoding differs: a tensor keeps its type and
+its bits.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `dequantize.<TYPE>`, with the name of the GGML type: `dequantize.IQ2_XXS`, `dequantize.Q4_K`, ... |
+| `input_0` | The raw blocks as they lie in a GGUF file: I8, shape `[blocks, block bytes]`. A byte above `0x7f` reads as a negative number; take its low 8 bits |
+| `result` | The floats llama.cpp decodes: F32, shape `[blocks, block elements]`, written bit for bit (a NaN keeps its payload) |
+| `op.case` (string) | The kind of blocks: `random`, `extremes`, `quantized`, `exponent_limits`, `all_bytes` |
+| `op.block_bytes`, `op.block_elements` (int) | The size of one block and the number of floats it decodes to |
+| `op.order` (int) | The position of the case in the suite. Sorting by it gives the order of the reference program: the types as llama.cpp lists them, and the cases of a type together |
+| `op.llama_cpp_commit` (string) | `<hash> <date>` of the llama.cpp commit the reference was built from |
+
+Rules a consumer can rely on:
+
+- A decoder is correct when it reproduces every float bit for bit; no tolerance applies.
+- All cases of one type have the same `op.block_bytes` and `op.block_elements`.
+- All files of one run have the same `op.llama_cpp_commit`.
+
+## Table cases
+
+A file whose `general.name` starts with `table.` is a *table case*, also from the `llamacpp`
+module: one constant table of llama.cpp's `ggml-common.h`. It has no input.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `table.<name>`, with the C name of the table: `table.iq2xxs_grid`, `table.ksigns_iq2xs`, ... |
+| `result` | The bytes a little-endian C program reads through `(const uint8_t *)(table + i)`: I8, shape `[entries, bytes per entry]` |
+| `op.signed` (0 or 1) | Whether the C table holds signed bytes. For an unsigned table, take the low 8 bits of each value |
+| `op.order` (int) | The position of the table in the suite |
+| `op.llama_cpp_commit` (string) | As for a dequantization case |
+
+A file named `constant.<name>` holds one number in the same way: `result` is F32 with one
+element (`constant.iq1_delta`).
 
 ## What's not covered by this contract yet
 
