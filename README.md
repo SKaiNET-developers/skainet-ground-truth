@@ -64,6 +64,13 @@ The PyTorch portion of this repository includes several test suites under `pytor
 - TS-006: Simple Tensor Ops with Broadcasting
   - Covers: addition and subtraction using broadcasting with NCHW batched tensors
   - Patterns: scalar, channel bias (1,C,1,1), spatial map (1,1,H,W)
+- TS-007: Advanced slicing
+  - Covers: open-ended ranges, negative ends, steps, reversed dimensions
+- TS-008: Classification metrics (metric cases)
+  - Covers: accuracy, precision, recall and F1 against scikit-learn, fed batch by batch
+- TS-009: Optimizers (optimizer cases)
+  - Covers: SGD, Adam, AdamW, RMSprop, Adagrad, Adadelta and Adamax against `torch.optim`,
+    the value after every step
 
 To run all suites at once:
 - `cd pytorch && gt src results`

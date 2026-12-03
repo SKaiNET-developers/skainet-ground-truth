@@ -81,6 +81,39 @@ Rules a consumer can rely on:
 - The compared value is F32 in the file. For a value in `[0, 1]` an absolute tolerance of
   `1e-6` is enough.
 
+## Optimizer cases
+
+A file whose `general.name` starts with `optimizer.` is an *optimizer case*. It does not
+describe one tensor operation, but an optimizer that is given one gradient per step and changes
+one value. Layout, naming and encoding are the same as above; only the meaning of the tensors
+differs.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `optimizer.<name>`: `optimizer.sgd`, `optimizer.adam`, `optimizer.adamw`, `optimizer.rmsprop`, `optimizer.adagrad`, `optimizer.adadelta`, `optimizer.adamax` |
+| `input_0` | The value before the first step |
+| `input_<k>`, `k ≥ 1` | The gradient of step `k`, with the shape of `input_0` |
+| `result` | The value after every step, stacked along a new first dimension: shape `[steps, *shape of input_0]` |
+| `op.lr` (float32, required) | The learning rate |
+| `op.<argument>` | Every other argument the reference optimizer was constructed with, under its `torch.optim` name: `momentum`, `weight_decay`, `alpha`, `eps`, `rho`, `lr_decay`, `initial_accumulator_value`, `amsgrad`. `betas` is written as two scalars, `op.beta1` and `op.beta2`. A boolean is written as `0` or `1` |
+
+Rules a consumer can rely on:
+
+- `input_0 … input_n` has no gaps, and there is at least one gradient.
+- An argument that is not written has the default of the reference (`torch.optim`), not the
+  default of the consumer's own optimizer. `optimizer.adamw` without `op.weight_decay` therefore
+  means a weight decay of `0.01`.
+- `optimizer.adam` adds the weight decay to the gradient; `optimizer.adamw` applies it to the
+  value (decoupled).
+- The gradients are given, not derived from a loss. A consumer sets the gradient of step `k`
+  on the value and performs one optimizer step; no model and no autograd take part.
+- An `op.*` value is a float32 in the file while the reference ran with the Python literal
+  (`0.1` is stored as `0.1f`). A consumer that computes in doubles should read the value back
+  as the shortest decimal that gives the stored float.
+- The reference computes in float32. An absolute and a relative tolerance of `1e-5` are enough.
+- A consumer should fail on an optimizer name or an `op.*` key it does not know, instead of
+  ignoring it.
+
 ## What's not covered by this contract yet
 
 - **Gradients** — `expectedGradients`/`grad_*` is a recognized shape on the consumer
