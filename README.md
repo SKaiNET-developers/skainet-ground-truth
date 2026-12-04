@@ -66,7 +66,7 @@ The PyTorch portion of this repository includes several test suites under `pytor
   - Patterns: scalar, channel bias (1,C,1,1), spatial map (1,1,H,W)
 - TS-007: Advanced slicing
   - Covers: open-ended ranges, negative ends, steps, reversed dimensions
-- TS-008: Classification metrics (metric cases)
+- TS-008: Classification and regression metrics (metric cases)
   - Covers: accuracy, precision, recall and F1 against scikit-learn, fed batch by batch
 - TS-009: Optimizers (optimizer cases)
   - Covers: SGD, Adam, AdamW, RMSprop, Adagrad, Adadelta and Adamax against `torch.optim`,
@@ -85,6 +85,7 @@ The PyTorch portion of this repository includes several test suites under `pytor
 - TS-014: Activations, forward and backward (cases with gradients)
 - TS-015: Global pooling and 1D pooling, forward and backward (cases with gradients)
 - TS-016: Regression losses MSLE and MAPE, forward and backward (cases with gradients)
+- TS-017: Zero padding and cropping of a feature map, forward and backward (cases with gradients)
   - Covers: ReLU6, hard sigmoid, hard swish, softplus, Mish, SELU and PReLU against
     `torch.nn.functional`; forward at the points where a formula changes, gradients on
     random values, and the gradient of the PReLU slope
