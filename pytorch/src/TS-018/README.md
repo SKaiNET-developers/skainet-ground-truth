@@ -1,4 +1,4 @@
-# TS-014: Activations (torch.nn.functional reference)
+# TS-018: Activations (torch.nn.functional reference)
 
 This test suite holds operation cases for seven activations: ReLU6, hard sigmoid, hard swish,
 softplus, Mish, SELU and PReLU, forward and backward.
@@ -27,7 +27,7 @@ returns one of the two one-sided values), and a consumer may choose the other. T
 values of UC-002 and UC-003 do not hit a kink.
 
 How to run:
-- From the `pytorch` directory with your environment activated: `gt src/TS-014 results`
+- From the `pytorch` directory with your environment activated: `gt src/TS-018 results`
 
 Notes:
 - The definitions the reference uses: `relu6(x) = min(max(x, 0), 6)`,

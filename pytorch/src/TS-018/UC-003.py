@@ -6,7 +6,7 @@ from gt.core import Executable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from activation_case import prelu  # noqa: E402
 
-# UC-003: PReLU, forward and backward, with the gradient of the slope (see TS-014/README.md)
+# UC-003: PReLU, forward and backward, with the gradient of the slope (see TS-018/README.md)
 
 OP = "prelu"
 

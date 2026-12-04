@@ -6,7 +6,7 @@ from gt.core import Executable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from activation_case import at_kinks  # noqa: E402
 
-# UC-001: forward at the points where a formula changes, and far out (see TS-014/README.md)
+# UC-001: forward at the points where a formula changes, and far out (see TS-018/README.md)
 
 NONE = {}
 BETA_2 = {"beta": 2.0}

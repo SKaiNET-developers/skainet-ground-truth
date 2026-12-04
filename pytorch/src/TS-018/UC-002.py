@@ -6,7 +6,7 @@ from gt.core import Executable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from activation_case import with_gradients  # noqa: E402
 
-# UC-002: forward and backward on random values (see TS-014/README.md)
+# UC-002: forward and backward on random values (see TS-018/README.md)
 
 NONE = {}
 BETA_2 = {"beta": 2.0}
