@@ -31,10 +31,20 @@ def rules(batch, seq_q, seq_kv, causal, window, right_context, lengths):
     return m
 
 
+def empty_rows(structural):
+    """True for a query row the rules leave without any key. [batch, 1, seqQ, 1]."""
+    return (structural == MASKED).all(-1, keepdim=True)
+
+
 def forward(q, k, v, mask, scale, structural):
     """S = scale * Q K^T + rules + mask, P = softmax(S), O = P V.
 
     In a grouped-query case K and V have fewer heads than Q; each is repeated over its query heads.
+
+    A row the rules leave without any key has the constant score MASKED for every key: its
+    weights are uniform and do not depend on Q, K or the mask. Adding MASKED to every score of
+    a row would, in exact arithmetic, leave the softmax of the unmasked scores; the uniform
+    row is the definition, and it is stated here so that the gradient follows it.
     """
     n_rep = q.shape[1] // k.shape[1]
     k_full = k.repeat_interleave(n_rep, dim=1)
@@ -44,15 +54,18 @@ def forward(q, k, v, mask, scale, structural):
         # a mask with one entry per K/V head applies to every query head of that group
         per_kv_head = mask.dim() == 4 and mask.shape[1] == k.shape[1] != q.shape[1]
         s = s + (mask.repeat_interleave(n_rep, dim=1) if per_kv_head else mask)
+    s = torch.where(empty_rows(structural), structural.expand_as(s), s)
     p = torch.softmax(s, dim=-1)
     return p @ v_full, p, k_full, v_full
 
 
-def backward(q, k, p, k_full, v_full, d_o, mask, scale):
+def backward(q, k, p, k_full, v_full, d_o, mask, scale, structural):
     """The backward pass derived by hand. Returns dQ, dK, dV and dM (None without a dense mask).
 
         dV = P^T dO          dP = dO V^T          dS = P * (dP - rowsum(dP * P))
         dQ = scale * dS K    dK = scale * dS^T Q  dM = dS, summed to the mask's shape
+
+    dS is zero in a row the rules leave without any key: its scores are a constant.
     """
     batch, heads, _, head_dim = q.shape
     kv_heads, seq_kv = k.shape[1], k.shape[2]
@@ -60,6 +73,7 @@ def backward(q, k, p, k_full, v_full, d_o, mask, scale):
     d_v_full = p.transpose(-1, -2) @ d_o
     d_p = d_o @ v_full.transpose(-1, -2)
     d_s = p * (d_p - (d_p * p).sum(-1, keepdim=True))
+    d_s = torch.where(empty_rows(structural), torch.zeros_like(d_s), d_s)
     d_q = scale * d_s @ k_full
     d_k_full = scale * d_s.transpose(-1, -2) @ q
     # grouped-query attention: one K/V head serves n_rep query heads, so its gradient is their sum
@@ -104,7 +118,7 @@ def attention(params, seed, batch, heads, kv_heads, seq_q, seq_kv, mask_shape=No
 
     # The derivation: the backward pass written by hand must be what autograd computes.
     auto = torch.autograd.grad((out * d_o).sum(), inputs, retain_graph=True)
-    hand = backward(q, k, p, k_full, v_full, d_o, mask, scale)
+    hand = backward(q, k, p, k_full, v_full, d_o, mask, scale, structural)
     worst = max((a - h).abs().max().item() for a, h in zip(auto, hand))
     assert worst < 1e-12, (params, worst)
 
@@ -121,6 +135,11 @@ def attention(params, seed, batch, heads, kv_heads, seq_q, seq_kv, mask_shape=No
             if 0 < n < seq_kv:
                 assert auto[1][b, :, n:].abs().max().item() == 0.0, params
                 assert auto[2][b, :, n:].abs().max().item() == 0.0, params
+            if n == 0:
+                # A row without any key: the result is the mean of the values, whatever Q and K are.
+                assert auto[0][b].abs().max().item() == 0.0, params
+                assert auto[1][b].abs().max().item() == 0.0, params
+                assert auto[2][b].abs().max().item() > 0.0, params
     return inputs, out, d_o
 
 

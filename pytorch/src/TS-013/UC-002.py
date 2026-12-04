@@ -42,6 +42,6 @@ def causal_window_key_lengths():
 @Executable("Attention, a row with no key to attend to: key lengths [3, 0]", op_type=OP,
             op_params=FULLY_MASKED_ROW, gradients=True)
 def fully_masked_row():
-    # Every score of the second row is the masked score, so its weights are uniform; the
-    # gradients are those of that definition and are not zero.
+    # The second row has no key to attend to: its weights are uniform, whatever the query and
+    # the key are, so their gradients are zero and only the value has one.
     return attention(FULLY_MASKED_ROW, 13205, batch=2, heads=1, kv_heads=1, seq_q=2, seq_kv=3)

@@ -45,7 +45,8 @@ the forward is written out in `attention_case.py`. Each case checks at generatio
 - the backward pass derived by hand (`backward` in `attention_case.py`) equals autograd to
   `1e-12`. The derivation is in SKaiNET's documentation, page "Backward pass of scaled
   dot-product attention";
-- a key beyond the length of its row has a gradient of exactly zero.
+- a key beyond the length of its row has a gradient of exactly zero, and so have the query and
+  the key of a row with no key to attend to.
 
 Use Cases (UC files):
 - UC-001: defaults, scale, causal, causal decode step (4 cases)
@@ -61,7 +62,9 @@ Notes:
 - The data is float32 values, computed on in float64 and stored as float32. The stored
   reference is therefore the float32 nearest to the exact result. For a float32 implementation
   an absolute tolerance of `1e-5` on the forward and `1e-4` on a gradient is enough.
-- `fully_masked_row`: a row with key length `0` has every score at `-1e30`, so its weights are
-  uniform. Its gradients are those of that definition and are not zero.
+- `fully_masked_row`: a row with key length `0` has no key to attend to. Every score of the
+  row is the constant `-1e30`, so the weights are uniform and the result is the mean of all
+  values of the row. The result does not depend on the query or the key, so their gradients
+  are exactly zero; the gradient of the value is not. The case asserts both.
 - The data is random with a fixed seed per case, so a rebuild gives the same files.
 - The suite needs a gradienttracer that stores gradients (`@Executable(..., gradients=True)`).
