@@ -4,44 +4,41 @@ import sys
 from gt.core import Executable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from activation_case import with_gradients  # noqa: E402
+from matmul_case import matmul  # noqa: E402
 
-# UC-002: forward and backward on random values (see TS-014/README.md)
+# UC-002: the same leading dimensions on both sides, or on one side only (see TS-014/README.md)
 
-NONE = {}
-BETA_2 = {"beta": 2.0}
-
-
-@Executable("ReLU6, forward and backward", op_type="relu6", op_params=NONE, gradients=True)
-def relu6():
-    return with_gradients("relu6", NONE, seed=14201)
+OP = "matmul"
 
 
-@Executable("Hard sigmoid, forward and backward", op_type="hardsigmoid", op_params=NONE, gradients=True)
-def hard_sigmoid():
-    return with_gradients("hardsigmoid", NONE, seed=14202)
+@Executable("Matrix product, one batch dimension: [2, 3, 4] x [2, 4, 5]", op_type=OP, gradients=True)
+def batch_batch():
+    return matmul(14201, (2, 3, 4), (2, 4, 5))
 
 
-@Executable("Hard swish, forward and backward", op_type="hardswish", op_params=NONE, gradients=True)
-def hard_swish():
-    return with_gradients("hardswish", NONE, seed=14203)
+@Executable("Matrix product, two batch dimensions: [2, 3, 4, 5] x [2, 3, 5, 2]", op_type=OP, gradients=True)
+def batch2_batch2():
+    return matmul(14202, (2, 3, 4, 5), (2, 3, 5, 2))
 
 
-@Executable("Softplus, forward and backward", op_type="softplus", op_params=NONE, gradients=True)
-def softplus():
-    return with_gradients("softplus", NONE, seed=14204)
+@Executable("Matrix product, a batch of activations and one weight: [2, 6, 4] x [4, 3]", op_type=OP, gradients=True)
+def batch_matrix():
+    # The gradient of the weight is the sum over the batch.
+    return matmul(14203, (2, 6, 4), (4, 3))
 
 
-@Executable("Mish, forward and backward", op_type="mish", op_params=NONE, gradients=True)
-def mish():
-    return with_gradients("mish", NONE, seed=14205)
+@Executable("Matrix product, one matrix and a batch: [3, 4] x [2, 4, 5]", op_type=OP, gradients=True)
+def matrix_batch():
+    return matmul(14204, (3, 4), (2, 4, 5))
 
 
-@Executable("SELU, forward and backward", op_type="selu", op_params=NONE, gradients=True)
-def selu():
-    return with_gradients("selu", NONE, seed=14206)
+@Executable("Matrix product, a batch of one: [1, 3, 4] x [1, 4, 5]", op_type=OP, gradients=True)
+def batch_of_one():
+    return matmul(14205, (1, 3, 4), (1, 4, 5))
 
 
-@Executable("Softplus with beta 2, forward and backward", op_type="softplus", op_params=BETA_2, gradients=True)
-def softplus_beta2():
-    return with_gradients("softplus", BETA_2, seed=14207)
+@Executable("Matrix product, two large matrices: [2, 168, 160] x [2, 160, 152]", op_type=OP, gradients=True)
+def large_batch():
+    # About 4.1 million multiply-adds per matrix: enough for an implementation to leave its
+    # small-matrix path for a blocked or vectorized kernel.
+    return matmul(14206, (2, 168, 160), (2, 160, 152))

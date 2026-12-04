@@ -9,8 +9,13 @@ def trajectory(optimizer_class, params, seed, steps=5, shape=(2, 3)):
 
     `params` is the same dict the case passes as `op_params`, so what the fixture records is
     what the reference ran with. `beta1`/`beta2` become `betas`, and `amsgrad` a bool.
+    `clip_grad_norm` and `clip_grad_value` are not arguments of the optimizer: the gradient of
+    every step is clipped with `torch.nn.utils.clip_grad_norm_` / `clip_grad_value_` before
+    the step.
     """
     kwargs = dict(params)
+    clip_norm = kwargs.pop("clip_grad_norm", None)
+    clip_value = kwargs.pop("clip_grad_value", None)
     if "beta1" in kwargs or "beta2" in kwargs:
         defaults = optimizer_class([torch.nn.Parameter(torch.zeros(1))]).defaults["betas"]
         kwargs["betas"] = (kwargs.pop("beta1", defaults[0]), kwargs.pop("beta2", defaults[1]))
@@ -27,6 +32,10 @@ def trajectory(optimizer_class, params, seed, steps=5, shape=(2, 3)):
     for gradient in gradients:
         optimizer.zero_grad()
         value.grad = gradient.clone()
+        if clip_norm is not None:
+            torch.nn.utils.clip_grad_norm_([value], max_norm=clip_norm)
+        if clip_value is not None:
+            torch.nn.utils.clip_grad_value_([value], clip_value=clip_value)
         optimizer.step()
         after.append(value.detach().clone())
     return [start, *gradients], torch.stack(after)

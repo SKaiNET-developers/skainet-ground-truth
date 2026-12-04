@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-# Shared by the UC files of TS-014 (see README.md). Not a use case: the file name does not
+# Shared by the UC files of TS-018 (see README.md). Not a use case: the file name does not
 # start with "UC-", so the gt runner does not load it.
 
 # name -> the reference; `params` is the dict the case passes as `op_params`.
