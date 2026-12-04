@@ -4,44 +4,23 @@ import sys
 from gt.core import Executable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from activation_case import at_kinks  # noqa: E402
+from matmul_case import matmul  # noqa: E402
 
-# UC-001: forward at the points where a formula changes, and far out (see TS-014/README.md)
+# UC-001: two matrices (see TS-014/README.md)
 
-NONE = {}
-BETA_2 = {"beta": 2.0}
-
-
-@Executable("ReLU6 at its kinks and far out", op_type="relu6", op_params=NONE)
-def relu6_kinks():
-    return at_kinks("relu6", NONE)
+OP = "matmul"
 
 
-@Executable("Hard sigmoid at its kinks and far out", op_type="hardsigmoid", op_params=NONE)
-def hard_sigmoid_kinks():
-    return at_kinks("hardsigmoid", NONE)
+@Executable("Matrix product, [3, 4] x [4, 5]", op_type=OP, gradients=True)
+def matrix_matrix():
+    return matmul(14101, (3, 4), (4, 5))
 
 
-@Executable("Hard swish at its kinks and far out", op_type="hardswish", op_params=NONE)
-def hard_swish_kinks():
-    return at_kinks("hardswish", NONE)
+@Executable("Matrix product, one row: [1, 6] x [6, 4]", op_type=OP, gradients=True)
+def row_matrix():
+    return matmul(14102, (1, 6), (6, 4))
 
 
-@Executable("Softplus at its kinks and far out", op_type="softplus", op_params=NONE)
-def softplus_kinks():
-    return at_kinks("softplus", NONE)
-
-
-@Executable("Mish at its kinks and far out", op_type="mish", op_params=NONE)
-def mish_kinks():
-    return at_kinks("mish", NONE)
-
-
-@Executable("SELU at its kinks and far out", op_type="selu", op_params=NONE)
-def selu_kinks():
-    return at_kinks("selu", NONE)
-
-
-@Executable("Softplus with beta 2 at its kinks and far out", op_type="softplus", op_params=BETA_2)
-def softplus_beta2_kinks():
-    return at_kinks("softplus", BETA_2)
+@Executable("Matrix product, one column: [5, 3] x [3, 1]", op_type=OP, gradients=True)
+def matrix_column():
+    return matmul(14103, (5, 3), (3, 1))
