@@ -30,7 +30,7 @@ consumers.
 |---|---|
 | `input_0`, `input_1`, ... | Positional input tensors, in the order returned by the `@Executable` function (`return [x, conv.weight, conv.bias], y` → `input_0`, `input_1`, `input_2`) |
 | `result` (or `output`) | The operation's output tensor |
-| `grad_<input_name>` | **Not currently produced.** `GroundTruthLoader` already recognizes this prefix and would populate `expectedGradients`, but `store_experiment_as_gguf` never writes a `grad_*` tensor today — gradient validation is unimplemented on the producer side, not just unused on the consumer side. |
+| `grad_input_<i>`, `grad_result` | The gradients of a case that stores them, see "Gradients". Most cases store none |
 
 All tensor data is written as F32, little-endian, row-major (converted from whatever the
 source PyTorch tensor's dtype was via `__convert_to_f32__`/`__ensure_little_endian__`).
@@ -51,6 +51,27 @@ string-match on the description as a stopgap; that's gone as of the change that 
 this document, precisely because it's unreliable — a description not containing the
 word "strided" gives no signal at all, even when the underlying op genuinely used a
 non-default stride.)
+
+## Gradients
+
+A case stores gradients when its `@Executable` sets `gradients=True`. They are computed by
+PyTorch autograd for one scalar loss:
+
+    loss = sum(result * seed)
+
+| Tensor name | Meaning |
+|---|---|
+| `grad_result` | The seed: the gradient of the loss with respect to the result, with the shape of `result`. It is the value a backward pass starts from. All ones when the case gives no seed of its own |
+| `grad_input_<i>` | The gradient of the loss with respect to `input_<i>`, with the shape of that input |
+
+Rules a consumer can rely on:
+
+- A file with any `grad_*` tensor has `grad_result`.
+- An input without `grad_input_<i>` took no part in differentiation (it did not require a
+  gradient); that is not a gradient of zero.
+- To check its backward pass, a consumer runs the operation on the inputs, starts the backward
+  pass from `grad_result`, and compares what arrives at each input with `grad_input_<i>`.
+- Like every tensor, a gradient is F32 in the file. A suite states the tolerance in its README.
 
 ## Metric cases
 
@@ -158,8 +179,6 @@ element (`constant.iq1_delta`).
 
 ## What's not covered by this contract yet
 
-- **Gradients** — `expectedGradients`/`grad_*` is a recognized shape on the consumer
-  side with no producer implementation. Don't rely on it being populated.
 - **Non-numeric metadata beyond description/name/op.\*** — nothing else is currently
   written or read.
 - **Versioning** — there's no format version field. A breaking change to this contract
