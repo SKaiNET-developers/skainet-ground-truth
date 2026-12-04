@@ -82,11 +82,11 @@ the meaning of the tensors differs. The convention comes from SKaiNET's SKEEP-00
 
 | Item | Meaning |
 |---|---|
-| `general.name` | `metric.<name>`: `metric.accuracy`, `metric.precision`, `metric.recall`, `metric.f1` |
+| `general.name` | `metric.<name>`: `metric.accuracy`, `metric.precision`, `metric.recall`, `metric.f1`, and for regression `metric.mae`, `metric.mse` |
 | `input_<2k>` | Predictions of batch `k`: class scores (F32), with the classes along the last dimension unless `op.dim` says otherwise |
 | `input_<2k+1>` | Targets of batch `k` (F32 in the file like every tensor); read as `op.target_encoding` says |
 | `result` | Exactly one element: the reference value over **all batches together** |
-| `op.target_encoding` (string, required) | `index`: each value is a class index (a whole number ≥ 0), one per sample. `one_hot`: same shape as the predictions; the class is the position of the largest value |
+| `op.target_encoding` (string, required) | `index`: each value is a class index (a whole number ≥ 0), one per sample. `one_hot`: same shape as the predictions; the class is the position of the largest value. `value` (regression metrics): same shape as the predictions; each value is the target of that element, and the predictions are values, not class scores |
 | `op.average` (string) | `macro`, `micro` or `binary`. Required for precision, recall and F1; absent for accuracy |
 | `op.threshold` (float32, optional) | For predictions with one or two score columns: a sample is predicted positive (class 1) when its class-1 score (the only column, or the second of two) is greater than the threshold. Absent: the predicted class is the argmax |
 | `op.dim` (int, optional) | The dimension of the predictions that holds the classes. Absent: the last one |
@@ -104,6 +104,8 @@ Rules a consumer can rely on:
   ignoring it.
 - The compared value is F32 in the file. For a value in `[0, 1]` an absolute tolerance of
   `1e-6` is enough.
+- A regression metric is the mean over every element of every batch (scikit-learn's
+  `mean_absolute_error` and `mean_squared_error` with uniform weights).
 
 ## Optimizer cases
 

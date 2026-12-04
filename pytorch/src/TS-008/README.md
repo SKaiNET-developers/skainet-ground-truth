@@ -1,4 +1,4 @@
-# TS-008: Classification metrics (scikit-learn reference)
+# TS-008: Classification and regression metrics (scikit-learn reference)
 
 This test suite holds *metric cases*. A metric case differs from the other suites: it
 does not describe one tensor operation, but a metric that is fed batch by batch and
@@ -24,6 +24,9 @@ Use Cases (UC files):
 - UC-002: Precision
 - UC-003: Recall
 - UC-004: F1
+- UC-005: Mean absolute error and mean squared error, one batch with one output and two
+  batches with three outputs. `target_encoding` is `value`: the targets are values with the
+  shape of the predictions
 
 UC-002 to UC-004 hold the same ten scenarios each: macro and micro over two batches, one-hot
 targets, a class that never occurs, a class that is never predicted, a class that is never a
