@@ -80,6 +80,7 @@ The PyTorch portion of this repository includes several test suites under `pytor
     1050 frames with the state carried from frame to frame
   - Note: requires `onnxruntime` and network access once, for the model file
 - TS-013: Scaled dot-product attention, forward and backward (cases with gradients)
+- TS-014: Matrix product with batch dimensions, forward and backward (cases with gradients)
   - Covers: scale, causal, decode step, key lengths, sliding window, dense mask and
     grouped-query attention; the gradient of every input against PyTorch autograd
 
