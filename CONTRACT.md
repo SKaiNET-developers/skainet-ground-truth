@@ -120,6 +120,7 @@ differs.
 | `result` | The value after every step, stacked along a new first dimension: shape `[steps, *shape of input_0]` |
 | `op.lr` (float32, required) | The learning rate |
 | `op.<argument>` | Every other argument the reference optimizer was constructed with, under its `torch.optim` name: `momentum`, `weight_decay`, `alpha`, `eps`, `rho`, `lr_decay`, `initial_accumulator_value`, `amsgrad`. `betas` is written as two scalars, `op.beta1` and `op.beta2`. A boolean is written as `0` or `1` |
+| `op.clip_grad_norm`, `op.clip_grad_value` (float32, optional) | Not arguments of the optimizer. When written, the gradient of every step is clipped before the step: to this norm (`torch.nn.utils.clip_grad_norm_`, the gradient is multiplied by `min(1, bound / (norm + 1e-6))`), or element by element to `[-bound, bound]` (`torch.nn.utils.clip_grad_value_`) |
 
 Rules a consumer can rely on:
 
