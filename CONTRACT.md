@@ -1,7 +1,8 @@
 # GGUF fixture contract
 
 This document is the stable, explicit contract between however these fixtures are
-*produced* (today: `gradienttracer` + this repo's PyTorch test suites, run in Docker) and
+*produced* (today: `gradienttracer` + this repo's PyTorch test suites, and the `llamacpp`
+module with its own runner, both run in Docker) and
 however they're *consumed* (today: SKaiNET's `skainet-test/skainet-test-groundtruth`
 Kotlin module). It exists so the two sides can agree on the file format without either
 one reading the other's source — the actual precondition for this content moving to a
@@ -33,6 +34,8 @@ consumers.
 
 All tensor data is written as F32, little-endian, row-major (converted from whatever the
 source PyTorch tensor's dtype was via `__convert_to_f32__`/`__ensure_little_endian__`).
+The exception is the `llamacpp` module, whose cases hold bytes and exact float bits; see
+"Dequantization cases" and "Table cases".
 
 ## Metadata keys
 
@@ -80,6 +83,78 @@ Rules a consumer can rely on:
   ignoring it.
 - The compared value is F32 in the file. For a value in `[0, 1]` an absolute tolerance of
   `1e-6` is enough.
+
+## Optimizer cases
+
+A file whose `general.name` starts with `optimizer.` is an *optimizer case*. It does not
+describe one tensor operation, but an optimizer that is given one gradient per step and changes
+one value. Layout, naming and encoding are the same as above; only the meaning of the tensors
+differs.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `optimizer.<name>`: `optimizer.sgd`, `optimizer.adam`, `optimizer.adamw`, `optimizer.rmsprop`, `optimizer.adagrad`, `optimizer.adadelta`, `optimizer.adamax` |
+| `input_0` | The value before the first step |
+| `input_<k>`, `k ≥ 1` | The gradient of step `k`, with the shape of `input_0` |
+| `result` | The value after every step, stacked along a new first dimension: shape `[steps, *shape of input_0]` |
+| `op.lr` (float32, required) | The learning rate |
+| `op.<argument>` | Every other argument the reference optimizer was constructed with, under its `torch.optim` name: `momentum`, `weight_decay`, `alpha`, `eps`, `rho`, `lr_decay`, `initial_accumulator_value`, `amsgrad`. `betas` is written as two scalars, `op.beta1` and `op.beta2`. A boolean is written as `0` or `1` |
+
+Rules a consumer can rely on:
+
+- `input_0 … input_n` has no gaps, and there is at least one gradient.
+- An argument that is not written has the default of the reference (`torch.optim`), not the
+  default of the consumer's own optimizer. `optimizer.adamw` without `op.weight_decay` therefore
+  means a weight decay of `0.01`.
+- `optimizer.adam` adds the weight decay to the gradient; `optimizer.adamw` applies it to the
+  value (decoupled).
+- The gradients are given, not derived from a loss. A consumer sets the gradient of step `k`
+  on the value and performs one optimizer step; no model and no autograd take part.
+- An `op.*` value is a float32 in the file while the reference ran with the Python literal
+  (`0.1` is stored as `0.1f`). A consumer that computes in doubles should read the value back
+  as the shortest decimal that gives the stored float.
+- The reference computes in float32. An absolute and a relative tolerance of `1e-5` are enough.
+- A consumer should fail on an optimizer name or an `op.*` key it does not know, instead of
+  ignoring it.
+
+## Dequantization cases
+
+A file whose `general.name` starts with `dequantize.` is a *dequantization case*. It comes from
+the `llamacpp` module, not from PyTorch: the reference is llama.cpp's own `dequantize_row_*`.
+Layout and naming are the same as above. The encoding differs: a tensor keeps its type and
+its bits.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `dequantize.<TYPE>`, with the name of the GGML type: `dequantize.IQ2_XXS`, `dequantize.Q4_K`, ... |
+| `input_0` | The raw blocks as they lie in a GGUF file: I8, shape `[blocks, block bytes]`. A byte above `0x7f` reads as a negative number; take its low 8 bits |
+| `result` | The floats llama.cpp decodes: F32, shape `[blocks, block elements]`, written bit for bit (a NaN keeps its payload) |
+| `op.case` (string) | The kind of blocks: `random`, `extremes`, `quantized`, `exponent_limits`, `all_bytes` |
+| `op.block_bytes`, `op.block_elements` (int) | The size of one block and the number of floats it decodes to |
+| `op.order` (int) | The position of the case in the suite. Sorting by it gives the order of the reference program: the types as llama.cpp lists them, and the cases of a type together |
+| `op.llama_cpp_commit` (string) | `<hash> <date>` of the llama.cpp commit the reference was built from |
+
+Rules a consumer can rely on:
+
+- A decoder is correct when it reproduces every float bit for bit; no tolerance applies.
+- All cases of one type have the same `op.block_bytes` and `op.block_elements`.
+- All files of one run have the same `op.llama_cpp_commit`.
+
+## Table cases
+
+A file whose `general.name` starts with `table.` is a *table case*, also from the `llamacpp`
+module: one constant table of llama.cpp's `ggml-common.h`. It has no input.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `table.<name>`, with the C name of the table: `table.iq2xxs_grid`, `table.ksigns_iq2xs`, ... |
+| `result` | The bytes a little-endian C program reads through `(const uint8_t *)(table + i)`: I8, shape `[entries, bytes per entry]` |
+| `op.signed` (0 or 1) | Whether the C table holds signed bytes. For an unsigned table, take the low 8 bits of each value |
+| `op.order` (int) | The position of the table in the suite |
+| `op.llama_cpp_commit` (string) | As for a dequantization case |
+
+A file named `constant.<name>` holds one number in the same way: `result` is F32 with one
+element (`constant.iq1_delta`).
 
 ## What's not covered by this contract yet
 
