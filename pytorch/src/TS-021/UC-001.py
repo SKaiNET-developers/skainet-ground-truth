@@ -6,7 +6,9 @@ import torch
 from gt.core import Executable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from softmax_case import margin_logits, operation_case  # noqa: E402
+from softmax_case import library_note, margin_logits, operation_case  # noqa: E402
+
+library_note()
 
 # UC-001: softmax and log_softmax where one logit dominates (see TS-021/README.md)
 

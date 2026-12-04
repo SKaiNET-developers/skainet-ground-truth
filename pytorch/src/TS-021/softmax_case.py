@@ -12,6 +12,21 @@ import torch
 mpmath.mp.dps = 50
 
 
+def library_note():
+    """What torch returns for the worked example, in float32. Not a check: the suite does not
+    depend on it. It is printed when the cases are generated, so a version of PyTorch that has
+    fixed the defect is noticed (README.md then needs an update)."""
+    z = torch.tensor([[9.0, -9.0, -9.0]], requires_grad=True)
+    loss = torch.nn.functional.cross_entropy(z, torch.tensor([0]))
+    (grad,) = torch.autograd.grad(loss, z)
+    top = float(torch.log_softmax(z.detach(), dim=-1)[0, 0])
+    has_defect = top == 0.0 and float(grad[0, 0]) == 0.0
+    print(f"TS-021: torch {torch.__version__} log_softmax([9,-9,-9])[0] = {top!r}, "
+          f"d cross_entropy / d z_0 = {float(grad[0, 0])!r} "
+          f"({'softmax collapse, as README.md says' if has_defect else 'NOT the defect: update README.md'})")
+    return has_defect
+
+
 def log_softmax(z, dim=-1):
     """z - z_max - log1p(sum of exp(z_j - z_max) over the other entries); exactly that at the maximum."""
     i_max = z.argmax(dim=dim, keepdim=True)

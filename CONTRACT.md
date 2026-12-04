@@ -180,6 +180,31 @@ module: one constant table of llama.cpp's `ggml-common.h`. It has no input.
 A file named `constant.<name>` holds one number in the same way: `result` is F32 with one
 element (`constant.iq1_delta`).
 
+## Where a reference value comes from
+
+A stored value is the reference, and a consumer does not need to know how it was made. A suite
+still has to say it, in its README, because the answer decides how far the value can be trusted.
+
+- **A library.** Most suites store what a reference library returns (PyTorch, scikit-learn,
+  ONNX Runtime, llama.cpp). That is right as long as the library is right for these inputs.
+- **The mathematics, when a library is known to be wrong.** A library can have a defect of its
+  own. The first such case is `TS-021`: `torch.softmax`, `torch.log_softmax` and
+  `torch.nn.functional.cross_entropy` lose the gradient of a dominating logit (Barron et al.
+  2026, arXiv:2610.31642), in float64 as well, only at a larger margin. A suite for such inputs
+  does not store the library's answer. It computes a form that is exact for these inputs, and
+  asserts every value and every gradient against arithmetic with far more digits (`mpmath`,
+  50 digits) before the case is stored.
+
+Rules for a suite of the second kind:
+
+- Its README names the defect, the source that describes it, and the form it uses instead.
+- The check against high-precision arithmetic is part of the case, so a case that does not
+  agree is never written.
+- It states a tolerance that can see the defect. An absolute tolerance sized for ordinary
+  values hides an error in a value of `1e-8`.
+- It says what the library returns for one of its inputs, so a reader can see the difference,
+  and so a later version of the library that has fixed the defect is noticed.
+
 ## What's not covered by this contract yet
 
 - **Non-numeric metadata beyond description/name/op.\*** — nothing else is currently

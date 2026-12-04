@@ -27,6 +27,12 @@ The reference is the form of the paper, computed in float64 (`softmax_case.py`):
     softmax(z)       = exp(log_softmax(z))
     cross_entropy    = log1p(sum of exp(z_j - z_t), j != t)
 
+What PyTorch 2.3.1 returns for the worked example `[9, -9, -9]` with target 0, in float32:
+`log_softmax` is `[0, -18, -18]`, and the gradient of `cross_entropy` is
+`[0, 1.523e-8, 1.523e-8]`. The reference stores `[-3.046e-8, -18, -18]` and
+`[-3.046e-8, 1.523e-8, 1.523e-8]`. Generating the cases prints what the installed PyTorch
+returns, so a version that has fixed the defect is noticed.
+
 Before a case is stored, its values and its gradients are asserted against the closed forms
 in 50-digit arithmetic (`mpmath`), with a relative tolerance of `1e-12`. A cross-entropy case
 also asserts that the gradients of every row sum to zero.
