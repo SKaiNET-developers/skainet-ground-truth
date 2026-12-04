@@ -87,6 +87,8 @@ The PyTorch portion of this repository includes several test suites under `pytor
 - TS-016: Regression losses MSLE and MAPE, forward and backward (cases with gradients)
 - TS-017: Zero padding and cropping of a feature map, forward and backward (cases with gradients)
 - TS-018: Activations, forward and backward (cases with gradients)
+- TS-019: Elementwise operations with general broadcasting, forward and backward (cases with gradients)
+- TS-020: Permute, forward and backward (cases with gradients)
   - Covers: ReLU6, hard sigmoid, hard swish, softplus, Mish, SELU and PReLU against
     `torch.nn.functional`; forward at the points where a formula changes, gradients on
     random values, and the gradient of the PReLU slope
