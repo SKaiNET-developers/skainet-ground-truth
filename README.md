@@ -95,6 +95,10 @@ The PyTorch portion of this repository includes several test suites under `pytor
 - TS-021: Softmax, log-softmax and cross-entropy where one logit dominates (cases with gradients)
   - Covers: the softmax collapse of Barron et al. (2026, arXiv:2610.31642): values and gradients
     at margins from 2 to 60, against a float64 reference that is checked with 50-digit arithmetic
+- TS-022: Distillation from teacher logits (cases with gradients)
+  - Covers: the softmax cancellation of Barron et al. (2026, arXiv:2610.31642): a student at and
+    near the teacher, temperatures and reductions, against a float64 reference that is checked
+    with 50-digit arithmetic
 
 To run all suites at once:
 - `cd pytorch && gt src results`

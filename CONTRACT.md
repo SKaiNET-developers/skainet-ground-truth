@@ -188,7 +188,7 @@ still has to say it, in its README, because the answer decides how far the value
 - **A library.** Most suites store what a reference library returns (PyTorch, scikit-learn,
   ONNX Runtime, llama.cpp). That is right as long as the library is right for these inputs.
 - **The mathematics, when a library is known to be wrong.** A library can have a defect of its
-  own. The first such case is `TS-021`: `torch.softmax`, `torch.log_softmax` and
+  own. The first such cases are `TS-021` and `TS-022`. For `TS-021`: `torch.softmax`, `torch.log_softmax` and
   `torch.nn.functional.cross_entropy` lose the gradient of a dominating logit (Barron et al.
   2026, arXiv:2610.31642), in float64 as well, only at a larger margin. A suite for such inputs
   does not store the library's answer. It computes a form that is exact for these inputs, and
