@@ -116,12 +116,12 @@ differs.
 
 | Item | Meaning |
 |---|---|
-| `general.name` | `optimizer.<name>`: `optimizer.sgd`, `optimizer.adam`, `optimizer.adamw`, `optimizer.rmsprop`, `optimizer.adagrad`, `optimizer.adadelta`, `optimizer.adamax` |
+| `general.name` | `optimizer.<name>`: `optimizer.sgd`, `optimizer.adam`, `optimizer.adamw`, `optimizer.rmsprop`, `optimizer.adagrad`, `optimizer.adadelta`, `optimizer.adamax`, `optimizer.laprop` |
 | `input_0` | The value before the first step |
 | `input_<k>`, `k ≥ 1` | The gradient of step `k`, with the shape of `input_0` |
 | `result` | The value after every step, stacked along a new first dimension: shape `[steps, *shape of input_0]` |
 | `op.lr` (float32, required) | The learning rate |
-| `op.<argument>` | Every other argument the reference optimizer was constructed with, under its `torch.optim` name: `momentum`, `weight_decay`, `alpha`, `eps`, `rho`, `lr_decay`, `initial_accumulator_value`, `amsgrad`. `betas` is written as two scalars, `op.beta1` and `op.beta2`. A boolean is written as `0` or `1` |
+| `op.<argument>` | Every other argument the reference optimizer was constructed with, under its `torch.optim` name: `momentum`, `weight_decay`, `alpha`, `eps`, `rho`, `lr_decay`, `initial_accumulator_value`, `amsgrad`, `decoupled_weight_decay` (LaProp only). `betas` is written as two scalars, `op.beta1` and `op.beta2`. A boolean is written as `0` or `1` |
 | `op.clip_grad_norm`, `op.clip_grad_value` (float32, optional) | Not arguments of the optimizer. When written, the gradient of every step is clipped before the step: to this norm (`torch.nn.utils.clip_grad_norm_`, the gradient is multiplied by `min(1, bound / (norm + 1e-6))`), or element by element to `[-bound, bound]` (`torch.nn.utils.clip_grad_value_`) |
 
 Rules a consumer can rely on:
@@ -132,6 +132,11 @@ Rules a consumer can rely on:
   means a weight decay of `0.01`.
 - `optimizer.adam` adds the weight decay to the gradient; `optimizer.adamw` applies it to the
   value (decoupled).
+- `optimizer.laprop` has no counterpart in `torch.optim`. Its reference is Algorithm 1 of
+  Ziyin, Wang and Ueda (2020, arXiv:2002.04839), written in `TS-009/laprop_reference.py`. Its
+  defaults are `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-15`, `weight_decay = 0`. Its weight
+  decay is decoupled, `value -= lr * weight_decay * value` before the step, unless
+  `op.decoupled_weight_decay` is `0`; then it is added to the gradient.
 - The gradients are given, not derived from a loss. A consumer sets the gradient of step `k`
   on the value and performs one optimizer step; no model and no autograd take part.
 - An `op.*` value is a float32 in the file while the reference ran with the Python literal
