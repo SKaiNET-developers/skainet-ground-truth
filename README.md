@@ -100,6 +100,12 @@ The PyTorch portion of this repository includes several test suites under `pytor
     near the teacher, temperatures and reductions, against a float64 reference that is checked
     with 50-digit arithmetic
 
+- TS-023: ONNX operators (ONNX operator cases)
+  - Covers: 98 models of one node against ONNX Runtime, for opsets 13 to 20: pooling, shape
+    operators, nearest-neighbour resize, reductions, activations, element-wise operators and
+    the layers of a classifier; the model file is stored with each case
+  - Note: requires `onnxruntime` and `onnx`
+
 To run all suites at once:
 - `cd pytorch && gt src results`
 

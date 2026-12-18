@@ -1,0 +1,89 @@
+import numpy as np
+import onnx
+import onnxruntime as ort
+import torch
+from onnx import TensorProto, helper, numpy_helper
+
+from gt.core import Executable
+
+# Shared by the UC files of TS-023 (see README.md). Not a use case: the file name does not
+# start with "UC-", so the gt runner does not load it.
+
+# The file format version written into every model. It says how the file is laid out, not
+# which operators it may use; that is the opset of the case.
+IR_VERSION = 8
+NODE = "node"
+RESULT = "result"
+
+
+def randn(seed, *shape):
+    """Float32 values of a normal distribution, the same on every run."""
+    return np.random.default_rng(seed).standard_normal(shape).astype(np.float32)
+
+
+def positive(seed, *shape):
+    """Float32 values in [0.1, 4.1), for operators that need a positive input."""
+    return (np.random.default_rng(seed).random(shape) * 4 + 0.1).astype(np.float32)
+
+
+def int64(*values):
+    return np.array(values, dtype=np.int64)
+
+
+def float32(*values):
+    return np.array(values, dtype=np.float32)
+
+
+def build_model(operator, opset, feeds, node_inputs, attributes, constants, result_shape=None):
+    """A model of one node. Graph input `input_<i>` is `feeds[i]`; `constants` are initializers."""
+    inputs = [
+        helper.make_tensor_value_info(f"input_{i}", TensorProto.FLOAT, list(feed.shape))
+        for i, feed in enumerate(feeds)
+    ]
+    initializers = [numpy_helper.from_array(value, name) for name, value in constants.items()]
+    node = helper.make_node(operator, node_inputs, [RESULT], name=NODE, **attributes)
+    output = helper.make_tensor_value_info(RESULT, TensorProto.FLOAT, result_shape)
+    graph = helper.make_graph([node], "ts023", inputs, [output], initializer=initializers)
+    model = helper.make_model(
+        graph,
+        opset_imports=[helper.make_opsetid("", opset)],
+        producer_name="skainet-ground-truth",
+        ir_version=IR_VERSION,
+    )
+    if result_shape is not None:
+        onnx.checker.check_model(model)  # the node is a valid node of this opset
+    return model.SerializeToString()
+
+
+def run_model(model, feeds):
+    session = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+    (result,) = session.run([RESULT], {f"input_{i}": feed for i, feed in enumerate(feeds)})
+    return result
+
+
+def onnx_case(namespace, name, description, operator, opset=20, feeds=(), node_inputs=None, constants=None,
+              **attributes):
+    """Define the case `name` in `namespace` (the globals of a UC file).
+
+    The model is built when the file is loaded, so that its bytes can be stored with the case;
+    ONNX Runtime runs it when the gt runner calls the case.
+    """
+    feeds = [np.asarray(feed, dtype=np.float32) for feed in feeds]
+    node_inputs = node_inputs or [f"input_{i}" for i in range(len(feeds))]
+    # A model file declares the shape of its output. It is taken from a first run of the same
+    # node without that declaration, and the checked model with it is the one that is stored.
+    draft = build_model(operator, opset, feeds, node_inputs, attributes, constants or {})
+    shape = list(run_model(draft, feeds).shape)
+    model = build_model(operator, opset, feeds, node_inputs, attributes, constants or {}, result_shape=shape)
+    params = {"opset": opset, "model": model.hex()}
+
+    def run():
+        result = run_model(model, feeds)
+        if result.dtype != np.float32:
+            raise ValueError(f"{name}: the result is {result.dtype}, the suite holds float32 results")
+        return [torch.from_numpy(feed) for feed in feeds], torch.from_numpy(result)
+
+    run.__name__ = name
+    if name in namespace:
+        raise ValueError(f"the case {name} is defined twice")
+    namespace[name] = Executable(description, op_type=f"onnx.{operator}", op_params=params)(run)

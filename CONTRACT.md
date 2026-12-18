@@ -185,6 +185,37 @@ module: one constant table of llama.cpp's `ggml-common.h`. It has no input.
 A file named `constant.<name>` holds one number in the same way: `result` is F32 with one
 element (`constant.iq1_delta`).
 
+## ONNX operator cases
+
+A file whose `general.name` starts with `onnx.` followed by an operator of the ONNX standard,
+spelled as the standard spells it (`onnx.AveragePool`, `onnx.ReduceMean`), is an *ONNX operator
+case*: a model of one node, and what ONNX Runtime computes with it. Layout, naming and encoding
+are the same as above. A name such as `onnx.silero_vad` is not an operator: it is a model case
+of its own suite.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `onnx.<Operator>` |
+| `op.model` (string, required) | The model file, an ONNX `ModelProto`, as lower-case hexadecimal digits, two per byte. It is the file the reference ran |
+| `op.opset` (int, required) | The version of the default operator set (`ai.onnx`) the model declares in `opset_import` |
+| `input_<i>` | The value of the graph input named `input_<i>` |
+| `result` | The value of the graph output named `result`, which is the output of the node named `node` |
+
+Rules a consumer can rely on:
+
+- The model has one node. Every value the node reads is either a graph input `input_<i>` or an
+  initializer of the model; a consumer takes the initializers from the model, not from the case.
+- `input_0 … input_n` has no gaps and matches the graph inputs of the model in number and shape.
+- The model is valid for its opset: the producer checks it with `onnx.checker` before it runs.
+- The model declares the shape of `result`. A consumer that wants to check its own shape
+  inference can ignore the declaration.
+- The settings of the node are in the model, as attributes or as initializers. They are not
+  repeated as `op.*` values, so a consumer has one source for them.
+- Graph inputs and the result are float32. An initializer has the type its operator requires
+  (the axes of a reduction are int64).
+- A consumer should treat an operator or an opset it does not support as a case it does not
+  cover, and say so, instead of passing it.
+
 ## Where a reference value comes from
 
 A stored value is the reference, and a consumer does not need to know how it was made. A suite

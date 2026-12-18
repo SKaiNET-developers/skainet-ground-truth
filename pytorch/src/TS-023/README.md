@@ -1,0 +1,52 @@
+# TS-023: ONNX operators (ONNX Runtime reference)
+
+This test suite holds *ONNX operator cases*: a model of one node, its inputs, and the result of
+ONNX Runtime. A consumer imports the model and must give the same result. The suite is the
+reference for an ONNX importer, operator by operator and opset by opset.
+
+Reference: ONNX Runtime (`onnxruntime`, CPU provider). The models are written with the `onnx`
+package and checked by `onnx.checker` before they are stored. Both versions are pinned in
+`requirements.txt`.
+
+How a case is written (see "ONNX operator cases" in `CONTRACT.md`):
+- `op_type` is `onnx.<Operator>` with the operator as ONNX spells it: `onnx.AveragePool`.
+- `op.model` is the model file as a hexadecimal string. It is the file ONNX Runtime ran.
+- `op.opset` is the opset of the model. Most cases use 20; an operator that changed its form
+  between opsets 13 and 20 has a case on each side of the change.
+- `input_<i>` is the graph input `input_<i>` of the model. A value the model stores (a weight,
+  the axes of a reduction, the scales of a resize) is an initializer inside the model and is
+  not an input of the case.
+- The node is named `node` and its output `result`. The model declares the shape of `result`.
+
+`onnx_case.py` builds the model, runs it and defines the case; a UC file is a list of calls
+to it.
+
+Use Cases (UC files):
+- UC-001: pooling: `MaxPool` and `AveragePool` with strides, padding, a rectangular kernel and
+  `count_include_pad`; `GlobalAveragePool` and `GlobalMaxPool` (13 cases)
+- UC-002: `Flatten` over every position of the axis, `Identity`, `Dropout` at inference, and
+  nearest-neighbour `Resize` with whole-number scales (14 cases)
+- UC-003: `ReduceMean` with its axes as attribute (opsets 13 and 17) and as input (opsets 18
+  and 20), and `ReduceSum` (13 cases)
+- UC-004: activations: `HardSigmoid`, `HardSwish`, `Elu`, `LeakyRelu`, `Relu`, `Sigmoid`,
+  `Tanh`, `PRelu` and `Softmax` over each axis (18 cases)
+- UC-005: element-wise: `Max`, `Min` and `Sum` over one to three inputs, `Add`, `Sub`, `Mul`
+  and `Div` with broadcasting, `Neg`, `Abs`, `Exp`, `Log`, `Sqrt` and `Pow` (26 cases)
+- UC-006: the layers of a classifier with stored weights: `Gemm`, `Conv` in one and two
+  dimensions, `BatchNormalization` at inference and `Clip` (14 cases)
+
+How to run:
+- From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
+
+Notes:
+- The data is float32 and ONNX Runtime computes in float32. For a float32 implementation an
+  absolute and a relative tolerance of `1e-5` are enough.
+- The values are random with a fixed seed, apart from the hard activations, whose inputs lie
+  on both sides of every point where the formula changes.
+- What the suite leaves out, because the reference does not run it: `Upsample` (deprecated
+  since opset 10; ONNX Runtime refuses it in a model of opset 13) and operators that are not
+  part of the standard.
+- `ReduceMean` with `noop_with_empty_axes = 1` is stored with an empty `axes` input. ONNX
+  Runtime 1.19.2 fails on the same node when the input is left out ("Reduction on all axes,
+  output size should be 1").
+- A model is a few hundred bytes, the largest about 1 kB, so the string stays small.
