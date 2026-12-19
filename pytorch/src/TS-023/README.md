@@ -42,6 +42,9 @@ Use Cases (UC files):
   with a step, `Split` by sizes and into equal parts, `Gather` of one stored index (37 cases)
 - UC-008: `MatMul` with batches and a vector, `ConvTranspose` in one and two dimensions, `Pad`
   with zeros and in reflect mode, and `LSTM` (20 cases)
+- UC-009: the operators of a transformer block: `Erf`, `Reciprocal`, `Gelu` in its exact and
+  `tanh` forms, `LogSoftmax` over each axis, and `LayerNormalization` over the last axis and
+  over several axes, with and without a bias (17 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
