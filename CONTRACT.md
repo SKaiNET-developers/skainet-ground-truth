@@ -203,6 +203,8 @@ of its own suite.
 
 Rules a consumer can rely on:
 
+- A node with several outputs has the checked one named `result`; it need not be the first.
+  The other outputs are not outputs of the model.
 - The model has one node. Every value the node reads is either a graph input `input_<i>` or an
   initializer of the model; a consumer takes the initializers from the model, not from the case.
 - `input_0 … input_n` has no gaps and matches the graph inputs of the model in number and shape.

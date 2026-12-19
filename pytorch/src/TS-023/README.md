@@ -17,6 +17,8 @@ How a case is written (see "ONNX operator cases" in `CONTRACT.md`):
   the axes of a reduction, the scales of a resize) is an initializer inside the model and is
   not an input of the case.
 - The node is named `node` and its output `result`. The model declares the shape of `result`.
+  A node with several outputs (`Split`, `LSTM`) has one case per output that is checked: the
+  output named `result` is the one the case holds, the others have other names or none.
 
 `onnx_case.py` builds the model, runs it and defines the case; a UC file is a list of calls
 to it.
@@ -34,6 +36,12 @@ Use Cases (UC files):
   and `Div` with broadcasting, `Neg`, `Abs`, `Exp`, `Log`, `Sqrt` and `Pow` (26 cases)
 - UC-006: the layers of a classifier with stored weights: `Gemm`, `Conv` in one and two
   dimensions, `BatchNormalization` at inference and `Clip` (14 cases)
+
+- UC-007: operators that move values without changing them: `Concat`, `Transpose`, `Reshape`
+  with `0` and `-1`, `Squeeze`, `Unsqueeze`, `Slice` with negative and out-of-range bounds and
+  with a step, `Split` by sizes and into equal parts, `Gather` of one stored index (37 cases)
+- UC-008: `MatMul` with batches and a vector, `ConvTranspose` in one and two dimensions, `Pad`
+  with zeros and in reflect mode, and `LSTM` (20 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
