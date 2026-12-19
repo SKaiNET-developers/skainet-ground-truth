@@ -47,6 +47,8 @@ Use Cases (UC files):
   over several axes, with and without a bias (17 cases)
 - UC-010: `Expand` and `Tile`, `ReduceMax` and `ReduceMin` in both forms of their axes,
   `ArgMax` (also with equal values), `Sin`, `Cos` and `Sign` (28 cases)
+- UC-011: `InstanceNormalization` with one, two and three spatial axes, and `GRU` in both
+  forms of `linear_before_reset`, with and without a bias, from a zero and a given state (12 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
