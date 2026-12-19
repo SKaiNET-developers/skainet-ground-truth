@@ -213,6 +213,8 @@ Rules a consumer can rely on:
   inference can ignore the declaration.
 - The settings of the node are in the model, as attributes or as initializers. They are not
   repeated as `op.*` values, so a consumer has one source for them.
+- A node whose output holds indices (`ArgMax`) has an int64 output in the model. The case
+  stores `result` as float32 like every tensor: the indices as whole numbers.
 - Graph inputs and the result are float32. An initializer has the type its operator requires
   (the axes of a reduction are int64).
 - A consumer should treat an operator or an opset it does not support as a case it does not

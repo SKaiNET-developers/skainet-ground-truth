@@ -45,6 +45,8 @@ Use Cases (UC files):
 - UC-009: the operators of a transformer block: `Erf`, `Reciprocal`, `Gelu` in its exact and
   `tanh` forms, `LogSoftmax` over each axis, and `LayerNormalization` over the last axis and
   over several axes, with and without a bias (17 cases)
+- UC-010: `Expand` and `Tile`, `ReduceMax` and `ReduceMin` in both forms of their axes,
+  `ArgMax` (also with equal values), `Sin`, `Cos` and `Sign` (28 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`

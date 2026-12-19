@@ -34,7 +34,8 @@ def float32(*values):
     return np.array(values, dtype=np.float32)
 
 
-def build_model(operator, opset, feeds, node_inputs, attributes, constants, result_shape=None, node_outputs=None):
+def build_model(operator, opset, feeds, node_inputs, attributes, constants, result_shape=None, node_outputs=None,
+                result_type=TensorProto.FLOAT):
     """A model of one node. Graph input `input_<i>` is `feeds[i]`; `constants` are initializers."""
     inputs = [
         helper.make_tensor_value_info(f"input_{i}", TensorProto.FLOAT, list(feed.shape))
@@ -42,7 +43,7 @@ def build_model(operator, opset, feeds, node_inputs, attributes, constants, resu
     ]
     initializers = [numpy_helper.from_array(value, name) for name, value in constants.items()]
     node = helper.make_node(operator, node_inputs, node_outputs or [RESULT], name=NODE, **attributes)
-    output = helper.make_tensor_value_info(RESULT, TensorProto.FLOAT, result_shape)
+    output = helper.make_tensor_value_info(RESULT, result_type, result_shape)
     graph = helper.make_graph([node], "ts023", inputs, [output], initializer=initializers)
     model = helper.make_model(
         graph,
@@ -62,7 +63,7 @@ def run_model(model, feeds):
 
 
 def onnx_case(namespace, name, description, operator, opset=20, feeds=(), node_inputs=None, constants=None,
-              node_outputs=None, **attributes):
+              node_outputs=None, index_result=False, **attributes):
     """Define the case `name` in `namespace` (the globals of a UC file).
 
     The model is built when the file is loaded, so that its bytes can be stored with the case;
@@ -70,19 +71,26 @@ def onnx_case(namespace, name, description, operator, opset=20, feeds=(), node_i
 
     A node with several outputs gets their names as `node_outputs`; the one named `result` is the
     output of the model and the result of the case.
+
+    `index_result` is for a node whose output holds indices (ArgMax): the model declares an
+    int64 output, and the case stores the indices as float32 numbers.
     """
     feeds = [np.asarray(feed, dtype=np.float32) for feed in feeds]
     node_inputs = node_inputs or [f"input_{i}" for i in range(len(feeds))]
     # A model file declares the shape of its output. It is taken from a first run of the same
     # node without that declaration, and the checked model with it is the one that is stored.
-    draft = build_model(operator, opset, feeds, node_inputs, attributes, constants or {}, node_outputs=node_outputs)
+    result_type = TensorProto.INT64 if index_result else TensorProto.FLOAT
+    draft = build_model(operator, opset, feeds, node_inputs, attributes, constants or {}, node_outputs=node_outputs,
+                        result_type=result_type)
     shape = list(run_model(draft, feeds).shape)
     model = build_model(operator, opset, feeds, node_inputs, attributes, constants or {}, result_shape=shape,
-                        node_outputs=node_outputs)
+                        node_outputs=node_outputs, result_type=result_type)
     params = {"opset": opset, "model": model.hex()}
 
     def run():
         result = run_model(model, feeds)
+        if index_result and result.dtype == np.int64:
+            result = result.astype(np.float32)
         if result.dtype != np.float32:
             raise ValueError(f"{name}: the result is {result.dtype}, the suite holds float32 results")
         return [torch.from_numpy(feed) for feed in feeds], torch.from_numpy(result)
