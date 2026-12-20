@@ -54,6 +54,9 @@ Use Cases (UC files):
 - UC-012: boolean values: `Greater`, `GreaterOrEqual`, `Less`, `LessOrEqual` and `Equal` with
   broadcasting and against a stored value, `Not`, `And`, `Or` and `Xor` with a stored mask,
   `Where` with a condition that broadcasts, and `Cast` to and from bool (39 cases)
+- UC-013: `Floor` and `Ceil`, also of zeros of both signs, of values next to a whole number
+  and of values beyond the range of an integer, and `Slice` with steps on one and on several
+  axes, with bounds counted from the end, and backwards (18 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
