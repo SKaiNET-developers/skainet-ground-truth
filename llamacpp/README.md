@@ -79,10 +79,28 @@ docker run --rm -v /path/to/folder:/samples:ro skainet-ground-truth-llamacpp pyt
 ```
 
 - `shape` is the tensor's own shape, slowest-changing dimension first, as NumPy prints it. The
-  file must list it reversed; `gguf-py` must give back a NumPy array of this shape.
-- `values: "ramp"` means 0, 1, 2, ... in row-major order. It is the only kind so far.
-- `type` is one of `F32`, `F16`, `I8`, `I16`, `I32`.
+  file must list it reversed; for a dense type `gguf-py` must give back a NumPy array of this
+  shape.
+- `type` is the name of the GGML type the tensor must have: `F32`, `F16`, `Q8_0`, `Q4_0`, ...
+- `values` says what the tensor must hold:
+  - `"ramp"`: 0, 1, 2, ... in row-major order. For `F32`, `F16`, `I8`, `I16` and `I32`.
+  - `{"quantized_from": {"file": "source.gguf", "tensor": "weight"}}`: the bytes llama.cpp
+    writes when it quantizes that F32 tensor of another file in the folder to `type`. The
+    command does this itself, with `ggml_quantize_chunk` row by row and without an importance
+    matrix, as `llama-quantize` does. It works for every type llama.cpp can write, `F16` and
+    `F32` included. The source file is read by llama.cpp and is not checked itself.
 - `general.alignment` must be a UINT32 with the value of `alignment`.
+
+A writer that quantizes is checked with the second form: it hands over its input as an F32
+GGUF file next to its output.
+
+```json
+{"files": [
+  {"file": "model.q8_0.gguf", "alignment": 32, "tensors": [
+    {"name": "weight", "type": "Q8_0", "shape": [6, 64],
+     "values": {"quantized_from": {"file": "source.gguf", "tensor": "weight"}}}]}
+]}
+```
 
 The command ends with a non-zero status when a reader cannot open a file or finds something
 else than the manifest says.
