@@ -8,8 +8,9 @@ file:
 - `gguf-py`, the reader of the Python tools;
 - `gguf.cpp`, the reader llama.cpp itself loads models with, through `readback.c`.
 
-Both must find every tensor of the manifest with its type, its shape and its values. See
-`README.md` ("Readback") for the manifest.
+Both must find every tensor of the manifest with its type, its shape and its values. The
+values are a ramp, or what llama.cpp itself quantizes a tensor of another file in the folder
+to. See `README.md` ("Readback") for the manifest.
 """
 import argparse
 import json
@@ -26,14 +27,8 @@ import numpy as np
 GGML_BASE = ["ggml.c", "ggml.cpp", "ggml-alloc.c", "ggml-backend.cpp", "ggml-backend-meta.cpp",
              "ggml-opt.cpp", "ggml-threading.cpp", "ggml-quants.c", "gguf.cpp"]
 
-# Manifest type name -> (NumPy dtype, ggml_type_name of llama.cpp).
-TYPES = {
-    "F32": ("<f4", "f32"),
-    "F16": ("<f2", "f16"),
-    "I8": ("i1", "i8"),
-    "I16": ("<i2", "i16"),
-    "I32": ("<i4", "i32"),
-}
+# The NumPy dtype of the dense types a manifest can ask a "ramp" of.
+RAMP_DTYPES = {"F32": "<f4", "F16": "<f2", "I8": "i1", "I16": "<i2", "I32": "<i4"}
 
 
 def build_c_reader(llama_cpp: str, tmp: str, cc: str, cxx: str) -> str:
@@ -71,14 +66,27 @@ def build_c_reader(llama_cpp: str, tmp: str, cc: str, cxx: str) -> str:
     return exe
 
 
-def expected_values(tensor: dict) -> np.ndarray:
-    dtype = TYPES[tensor["type"]][0]
-    if tensor["values"] != "ramp":
-        sys.exit(f"{tensor['name']}: values '{tensor['values']}' is not supported; use 'ramp'")
-    return np.arange(int(np.prod(tensor["shape"]))).astype(dtype).reshape(tensor["shape"])
+def expected_bytes(exe: str, folder: str, tensor: dict) -> bytes:
+    """The payload the manifest asks for: a ramp, or what llama.cpp quantizes another tensor to."""
+    values = tensor["values"]
+    if values == "ramp":
+        if tensor["type"] not in RAMP_DTYPES:
+            sys.exit(f"{tensor['name']}: a ramp of {tensor['type']} is not supported; use one of {sorted(RAMP_DTYPES)}")
+        return np.arange(int(np.prod(tensor["shape"]))).astype(RAMP_DTYPES[tensor["type"]]).tobytes()
+    if isinstance(values, dict) and "quantized_from" in values:
+        source = values["quantized_from"]
+        run = subprocess.run(
+            [exe, "--quantize", os.path.join(folder, source["file"]), source["tensor"], tensor["type"]],
+            capture_output=True, text=True,
+        )
+        if run.returncode != 0:
+            sys.exit(f"{tensor['name']}: llama.cpp cannot quantize {source['tensor']} of {source['file']} "
+                     f"to {tensor['type']}: {run.stderr.strip()}")
+        return bytes.fromhex(json.loads(run.stdout)["bytes"])
+    sys.exit(f"{tensor['name']}: values {values!r} is not supported; use 'ramp' or 'quantized_from'")
 
 
-def check_gguf_py(path: str, entry: dict) -> List[str]:
+def check_gguf_py(path: str, entry: dict, expected: dict) -> List[str]:
     """What gguf-py finds, against the manifest. Returns the differences."""
     import gguf
 
@@ -96,20 +104,21 @@ def check_gguf_py(path: str, entry: dict) -> List[str]:
         t = found.get(tensor["name"])
         if t is None:
             continue
-        want = expected_values(tensor)
         if t.tensor_type.name != tensor["type"]:
             errors.append(f"{t.name}: type {t.tensor_type.name}, expected {tensor['type']}")
         # The file lists dimensions fastest-changing first; gguf-py turns them round for NumPy.
         if t.shape.tolist() != tensor["shape"][::-1]:
             errors.append(f"{t.name}: stored dimensions {t.shape.tolist()}, expected {tensor['shape'][::-1]}")
-        if t.data.shape != want.shape:
-            errors.append(f"{t.name}: NumPy shape {t.data.shape}, expected {want.shape}")
-        elif not np.array_equal(t.data, want):
+        # A dense tensor comes back as an array of the tensor's own shape. A quantized one comes
+        # back as its bytes, in a shape that depends on the block size.
+        if tensor["type"] in RAMP_DTYPES and t.data.shape != tuple(tensor["shape"]):
+            errors.append(f"{t.name}: NumPy shape {t.data.shape}, expected {tuple(tensor['shape'])}")
+        if t.data.tobytes() != expected[tensor["name"]]:
             errors.append(f"{t.name}: values differ")
     return errors
 
 
-def check_llama_cpp(exe: str, path: str, entry: dict) -> List[str]:
+def check_llama_cpp(exe: str, path: str, entry: dict, expected: dict) -> List[str]:
     """What llama.cpp's own reader finds, against the manifest. Returns the differences."""
     run = subprocess.run([exe, path], capture_output=True, text=True)
     if run.returncode != 0:
@@ -125,14 +134,13 @@ def check_llama_cpp(exe: str, path: str, entry: dict) -> List[str]:
         t = found.get(tensor["name"])
         if t is None:
             continue
-        dtype, type_name = TYPES[tensor["type"]]
-        want = expected_values(tensor)
-        if t["type"] != type_name:
-            errors.append(f"{t['name']}: type {t['type']}, expected {type_name}")
+        # llama.cpp names its types in lower case.
+        if t["type"] != tensor["type"].lower():
+            errors.append(f"{t['name']}: type {t['type']}, expected {tensor['type'].lower()}")
         if t["ne"] != tensor["shape"][::-1]:
             errors.append(f"{t['name']}: ne {t['ne']}, expected {tensor['shape'][::-1]}")
         # ggml indexes ne[0] fastest, so its bytes in order are the row-major values.
-        if bytes.fromhex(t["bytes"]) != want.astype(dtype).tobytes():
+        if bytes.fromhex(t["bytes"]) != expected[tensor["name"]]:
             errors.append(f"{t['name']}: values differ")
     return errors
 
@@ -161,8 +169,9 @@ def main() -> None:
         exe = build_c_reader(args.llama_cpp, tmp, args.cc, args.cxx)
         for entry in manifest["files"]:
             path = os.path.join(args.folder, entry["file"])
-            for reader, errors in (("gguf-py", check_gguf_py(path, entry)),
-                                   ("llama.cpp", check_llama_cpp(exe, path, entry))):
+            expected = {t["name"]: expected_bytes(exe, args.folder, t) for t in entry["tensors"]}
+            for reader, errors in (("gguf-py", check_gguf_py(path, entry, expected)),
+                                   ("llama.cpp", check_llama_cpp(exe, path, entry, expected))):
                 print(f"{'ok  ' if not errors else 'FAIL'} {entry['file']} read by {reader}")
                 for error in errors:
                     print(f"       {error}")
