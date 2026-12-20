@@ -125,5 +125,8 @@ has its own runner, which works like `gt`, and its own Docker image.
 - TS-101: GGUF dequantization
   - Covers: the constant tables of the IQ and MXFP4 decoders, and raw blocks with the floats
     llama.cpp decodes from them, for 27 quantized types
+- TS-102: GGUF quantization
+  - Covers: the blocks llama.cpp's quantizers write for seven fixed signals, for 26 quantized
+    types
 
 To run them: see [`llamacpp/README.md`](llamacpp/README.md).

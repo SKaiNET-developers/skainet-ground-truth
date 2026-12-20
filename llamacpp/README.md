@@ -92,3 +92,6 @@ else than the manifest says.
 - TS-101: GGUF dequantization
   - Covers: the constant tables of the IQ and MXFP4 decoders, and raw blocks with the floats
     `dequantize_row_*` returns, for 27 quantized types
+- TS-102: GGUF quantization
+  - Covers: the blocks `quantize_*` writes for seven fixed signals, for 26 quantized types
+
