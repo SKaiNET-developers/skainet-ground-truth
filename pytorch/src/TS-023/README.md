@@ -16,6 +16,8 @@ How a case is written (see "ONNX operator cases" in `CONTRACT.md`):
 - `input_<i>` is the graph input `input_<i>` of the model. A value the model stores (a weight,
   the axes of a reduction, the scales of a resize) is an initializer inside the model and is
   not an input of the case.
+- A boolean graph input or result is declared as `BOOL` in the model and stored in the case as
+  float32, 1 for true and 0 for false. The model says which inputs are boolean.
 - The node is named `node` and its output `result`. The model declares the shape of `result`.
   A node with several outputs (`Split`, `LSTM`) has one case per output that is checked: the
   output named `result` is the one the case holds, the others have other names or none.
@@ -49,6 +51,9 @@ Use Cases (UC files):
   `ArgMax` (also with equal values), `Sin`, `Cos` and `Sign` (28 cases)
 - UC-011: `InstanceNormalization` with one, two and three spatial axes, and `GRU` in both
   forms of `linear_before_reset`, with and without a bias, from a zero and a given state (12 cases)
+- UC-012: boolean values: `Greater`, `GreaterOrEqual`, `Less`, `LessOrEqual` and `Equal` with
+  broadcasting and against a stored value, `Not`, `And`, `Or` and `Xor` with a stored mask,
+  `Where` with a condition that broadcasts, and `Cast` to and from bool (39 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
