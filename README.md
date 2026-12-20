@@ -109,6 +109,11 @@ The PyTorch portion of this repository includes several test suites under `pytor
     the model file is stored with each case
   - Note: requires `onnxruntime` and `onnx`
 
+- TS-024: Comparisons, logic and where (operation cases; where with gradients)
+  - Covers: `greater`, `greater_equal`, `less`, `less_equal`, `equal`, `not_equal`, the logic
+    operations and `where` against `torch`; zeros, infinities and NaN, operands that broadcast,
+    and a branch of minus infinity that is not chosen. A boolean tensor is stored as 1 and 0
+
 To run all suites at once:
 - `cd pytorch && gt src results`
 
