@@ -169,6 +169,32 @@ Rules a consumer can rely on:
 - All cases of one type have the same `op.block_bytes` and `op.block_elements`.
 - All files of one run have the same `op.llama_cpp_commit`.
 
+## Quantization cases
+
+A file whose `general.name` starts with `quantize.` is a *quantization case*, from the
+`llamacpp` module: the reference is llama.cpp's own `quantize_<type>`. It is a dequantization
+case the other way round, with the same encoding: a tensor keeps its type and its bits.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `quantize.<TYPE>`, with the name of the GGML type: `quantize.Q8_0`, `quantize.Q4_K`, ... |
+| `input_0` | The floats to quantize: F32, shape `[blocks, block elements]`, written bit for bit |
+| `result` | The blocks llama.cpp writes for them: I8, shape `[blocks, block bytes]`. A byte above `0x7f` reads as a negative number; take its low 8 bits |
+| `op.case` (string) | The signal: `random`, `zeros`, `ramp`, `negative_peak`, `ties`, `large`, `small` |
+| `op.accepted` (0 or 1) | 0 when llama.cpp refuses the input (it asserts). `result` is then one zero byte of shape `[1, 1]` and means nothing |
+| `op.imatrix` (string) | `none`: quantized without an importance matrix. `ones`: the quantizer needs one and got a matrix of ones |
+| `op.block_bytes`, `op.block_elements` (int) | The size of one block and the number of floats it holds |
+| `op.order` (int) | The position of the case in the suite: the types in the order of the reference program, and the cases of a type together |
+| `op.llama_cpp_commit` (string) | `<hash> <date>` of the llama.cpp commit the reference was built from |
+
+Rules a consumer can rely on:
+
+- A quantizer is correct when it writes every byte of `result`; no tolerance applies.
+- The cases of all types have the same signals: `input_0` of `quantize.Q8_0` / `ties` holds the
+  same floats as `input_0` of `quantize.Q4_0` / `ties`, in another shape.
+- A consumer skips a case with `op.accepted = 0`.
+- All files of one run have the same `op.llama_cpp_commit`.
+
 ## Table cases
 
 A file whose `general.name` starts with `table.` is a *table case*, also from the `llamacpp`
