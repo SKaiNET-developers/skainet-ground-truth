@@ -57,6 +57,36 @@ python -m llamaref src results --llama-cpp /path/to/llama.cpp
 
 `python -m llamaref src/TS-101 results --llama-cpp ...` runs one suite.
 
+## Readback
+
+The suites go one way: llama.cpp writes, the consumer reads. `readback` goes the other way. A
+consumer that writes GGUF files hands over a folder with its files and an `expected.json`, and
+two readers of the llama.cpp checkout open every file: `gguf-py`, and `gguf.cpp`, the reader
+llama.cpp loads models with (through `llamaref/readback.c`).
+
+```bash
+python -m llamaref.readback /path/to/folder --llama-cpp /path/to/llama.cpp
+docker run --rm -v /path/to/folder:/samples:ro skainet-ground-truth-llamacpp python -m llamaref.readback /samples
+```
+
+`expected.json`:
+
+```json
+{"files": [
+  {"file": "model.gguf", "alignment": 32, "tensors": [
+    {"name": "weight", "type": "F32", "shape": [2, 3], "values": "ramp"}]}
+]}
+```
+
+- `shape` is the tensor's own shape, slowest-changing dimension first, as NumPy prints it. The
+  file must list it reversed; `gguf-py` must give back a NumPy array of this shape.
+- `values: "ramp"` means 0, 1, 2, ... in row-major order. It is the only kind so far.
+- `type` is one of `F32`, `F16`, `I8`, `I16`, `I32`.
+- `general.alignment` must be a UINT32 with the value of `alignment`.
+
+The command ends with a non-zero status when a reader cannot open a file or finds something
+else than the manifest says.
+
 ## Test suites
 
 - TS-101: GGUF dequantization
