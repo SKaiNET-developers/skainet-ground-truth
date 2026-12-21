@@ -114,6 +114,11 @@ The PyTorch portion of this repository includes several test suites under `pytor
     operations and `where` against `torch`; zeros, infinities and NaN, operands that broadcast,
     and a branch of minus infinity that is not chosen. A boolean tensor is stored as 1 and 0
 
+- TS-025: 64-bit integers (operation cases; integer tensors stored as `I64` and `I32`)
+  - Covers: conversions to and from int64, `add`, `subtract`, `multiply`, `divide`, the six
+    comparisons, `where`, `sum`, `index_select`, `gather` and `argmax` against `torch`, on
+    integers a float32 or a float64 cannot hold exactly, with wrap-around at the ends of the range
+
 To run all suites at once:
 - `cd pytorch && gt src results`
 
