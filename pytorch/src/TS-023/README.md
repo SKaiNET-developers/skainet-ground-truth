@@ -74,6 +74,9 @@ Use Cases (UC files):
   with the reductions `add`, `mul`, `max` and `min` where an element is written twice; and
   `NonMaxSuppression` with both box formats, flipped corners, several batches and classes,
   and every threshold, on the example of the standard and on random boxes (34 cases)
+- UC-017: `RoiAlign` with both modes and both coordinate forms, fixed and adaptive numbers of
+  sample points, a scale, regions past the border of the map, regions that are a point and
+  with flipped corners, and the form of opsets 13 to 15 (25 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
@@ -90,6 +93,10 @@ Notes:
   depends on the values. The model declares the length ONNX Runtime gave; a consumer cannot
   work it out from the shapes of the inputs. The scores of a case are all different, so the
   order of the rows is the same for every implementation.
+- `RoiAlign` with `mode=max` is stored as ONNX Runtime computes it: the largest of the four
+  neighbours of any sample point after each is multiplied by its weight, not the largest
+  interpolated value the text of the standard describes. The reference implementation of ONNX
+  gives the same values to the last bit, so this is what an importer has to match.
 - A `ScatterND` case without a reduction writes no element twice: the standard leaves open
   which update stays.
 - ONNX Runtime 1.19.2 has no `Relu` and no `ArgMax` of int64 values, although the standard
