@@ -20,7 +20,7 @@ How a case is written (see "ONNX operator cases" in `CONTRACT.md`):
   float32, 1 for true and 0 for false. The model says which inputs are boolean.
 - An int64 or int32 graph input or result is declared with that type in the model and stored
   in the case with that type (`I64`, `I32`), so every integer is exact and a consumer compares
-  it exactly. This holds for UC-014 and UC-015. The `ArgMax` cases of UC-010 are older and keep
+  it exactly. This holds from UC-014 on. The `ArgMax` cases of UC-010 are older and keep
   their positions as float32.
 - The node is named `node` and its output `result`. The model declares the shape of `result`.
   A node with several outputs (`Split`, `LSTM`) has one case per output that is checked: the
@@ -70,6 +70,10 @@ Use Cases (UC files):
   over each axis, with equal values and of int64 values, its values and its positions as
   separate cases; `GatherElements` along each axis, with positions counted from the end and
   int32 indices; `GatherND` of elements, rows and planes, with batch axes (55 cases)
+- UC-016: `ScatterND` of elements, rows and planes, with positions counted from the end and
+  with the reductions `add`, `mul`, `max` and `min` where an element is written twice; and
+  `NonMaxSuppression` with both box formats, flipped corners, several batches and classes,
+  and every threshold, on the example of the standard and on random boxes (34 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
@@ -82,6 +86,12 @@ Notes:
 - `TopK` with equal values gives the one at the lower position first, for the largest and for
   the smallest; the standard says so, and the cases with equal values hold it. There is no
   case with `sorted = 0`: the order of such a result is not defined.
+- The result of `NonMaxSuppression` is a list of `[batch, class, box]` rows whose length
+  depends on the values. The model declares the length ONNX Runtime gave; a consumer cannot
+  work it out from the shapes of the inputs. The scores of a case are all different, so the
+  order of the rows is the same for every implementation.
+- A `ScatterND` case without a reduction writes no element twice: the standard leaves open
+  which update stays.
 - ONNX Runtime 1.19.2 has no `Relu` and no `ArgMax` of int64 values, although the standard
   allows both, so the suite has no case of them. `GatherND` takes int64 indices only.
 - The values are random with a fixed seed, apart from the hard activations, whose inputs lie
