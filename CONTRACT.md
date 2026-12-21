@@ -37,7 +37,7 @@ source PyTorch tensor's dtype was via `__convert_to_f32__`/`__ensure_little_endi
 There are two exceptions. A case written with `@Executable(..., integers=True)` stores an
 input or a result of dtype int64 or int32 with that dtype, as the GGUF tensor type `I64` or
 `I32`, so that every integer is exact; its other tensors and its gradients are F32. A suite
-that does this says so in its README (TS-025). The other exception is the `llamacpp` module,
+that does this says so in its README (TS-025, and the integer cases of TS-023). The other exception is the `llamacpp` module,
 whose cases hold bytes and exact float bits; see "Dequantization cases" and "Table cases".
 
 ## Metadata keys
@@ -242,10 +242,15 @@ Rules a consumer can rely on:
   inference can ignore the declaration.
 - The settings of the node are in the model, as attributes or as initializers. They are not
   repeated as `op.*` values, so a consumer has one source for them.
-- A node whose output holds indices (`ArgMax`) has an int64 output in the model. The case
-  stores `result` as float32 like every tensor: the indices as whole numbers.
-- Graph inputs and the result are float32. An initializer has the type its operator requires
-  (the axes of a reduction are int64).
+- A graph input or a result is float32, bool, int64 or int32; the model says which. A case
+  stores a float32 tensor as it is and a bool tensor as float32, 1 for true and 0 for false.
+- An int64 or int32 graph input is stored with its type (`I64`, `I32`), every integer exact, and
+  so is an int64 or int32 result (the positions of `TopK`, the sum of int64 values). A consumer
+  compares such a result exactly. See "Tensor naming" for the encoding.
+- One kind of case is older than that rule and keeps its form: the positions of an `ArgMax`
+  with float32 input are an int64 output in the model and are stored as float32, as whole
+  numbers. A consumer tells the two forms apart by the type of the stored tensor.
+- An initializer has the type its operator requires (the axes of a reduction are int64).
 - A consumer should treat an operator or an opset it does not support as a case it does not
   cover, and say so, instead of passing it.
 

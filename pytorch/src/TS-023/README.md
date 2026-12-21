@@ -18,6 +18,10 @@ How a case is written (see "ONNX operator cases" in `CONTRACT.md`):
   not an input of the case.
 - A boolean graph input or result is declared as `BOOL` in the model and stored in the case as
   float32, 1 for true and 0 for false. The model says which inputs are boolean.
+- An int64 or int32 graph input or result is declared with that type in the model and stored
+  in the case with that type (`I64`, `I32`), so every integer is exact and a consumer compares
+  it exactly. This holds for UC-014 and UC-015. The `ArgMax` cases of UC-010 are older and keep
+  their positions as float32.
 - The node is named `node` and its output `result`. The model declares the shape of `result`.
   A node with several outputs (`Split`, `LSTM`) has one case per output that is checked: the
   output named `result` is the one the case holds, the others have other names or none.
@@ -57,13 +61,29 @@ Use Cases (UC files):
 - UC-013: `Floor` and `Ceil`, also of zeros of both signs, of values next to a whole number
   and of values beyond the range of an integer, and `Slice` with steps on one and on several
   axes, with bounds counted from the end, and backwards (18 cases)
+- UC-014: integer tensors through the operators that read and give them, with values a
+  float32 (beyond 2^24), an int32 (beyond 2^31) and a float64 (beyond 2^53) cannot hold:
+  arithmetic, comparisons of values that are equal as floats, `Where`, `Max`, `Min`, `Clip`
+  with int64 bounds, reductions, `Cast` between int64, int32, float and bool, the operators
+  that move values, and `Gather` by int64 and int32 indices given at run time (42 cases)
+- UC-015: the index operators of a detection model: `TopK` of the largest and the smallest,
+  over each axis, with equal values and of int64 values, its values and its positions as
+  separate cases; `GatherElements` along each axis, with positions counted from the end and
+  int32 indices; `GatherND` of elements, rows and planes, with batch axes (55 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
 
 Notes:
-- The data is float32 and ONNX Runtime computes in float32. For a float32 implementation an
-  absolute and a relative tolerance of `1e-5` are enough.
+- The float data is float32 and ONNX Runtime computes in float32. For a float32
+  implementation an absolute and a relative tolerance of `1e-5` are enough. An integer result
+  is exact.
+- No integer case overflows or divides by zero: the standard does not say what either gives.
+- `TopK` with equal values gives the one at the lower position first, for the largest and for
+  the smallest; the standard says so, and the cases with equal values hold it. There is no
+  case with `sorted = 0`: the order of such a result is not defined.
+- ONNX Runtime 1.19.2 has no `Relu` and no `ArgMax` of int64 values, although the standard
+  allows both, so the suite has no case of them. `GatherND` takes int64 indices only.
 - The values are random with a fixed seed, apart from the hard activations, whose inputs lie
   on both sides of every point where the formula changes.
 - What the suite leaves out, because the reference does not run it: `Upsample` (deprecated
