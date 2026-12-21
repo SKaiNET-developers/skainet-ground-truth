@@ -34,8 +34,11 @@ consumers.
 
 All tensor data is written as F32, little-endian, row-major (converted from whatever the
 source PyTorch tensor's dtype was via `__convert_to_f32__`/`__ensure_little_endian__`).
-The exception is the `llamacpp` module, whose cases hold bytes and exact float bits; see
-"Dequantization cases" and "Table cases".
+There are two exceptions. A case written with `@Executable(..., integers=True)` stores an
+input or a result of dtype int64 or int32 with that dtype, as the GGUF tensor type `I64` or
+`I32`, so that every integer is exact; its other tensors and its gradients are F32. A suite
+that does this says so in its README (TS-025). The other exception is the `llamacpp` module,
+whose cases hold bytes and exact float bits; see "Dequantization cases" and "Table cases".
 
 ## Metadata keys
 
