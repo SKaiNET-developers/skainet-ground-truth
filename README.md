@@ -130,3 +130,10 @@ has its own runner, which works like `gt`, and its own Docker image.
     types
 
 To run them: see [`llamacpp/README.md`](llamacpp/README.md).
+
+## SafeTensors reference
+
+The `pytorch` image also carries the `safetensors` library and two commands around it:
+`stref.write` writes SafeTensors files with a manifest, for a reader to be checked with, and
+`stref.readback` reads files someone else wrote and holds them to a manifest. See
+[`pytorch/README.md`](pytorch/README.md#safetensors-reference-stref).
