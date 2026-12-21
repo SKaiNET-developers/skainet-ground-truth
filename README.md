@@ -101,11 +101,11 @@ The PyTorch portion of this repository includes several test suites under `pytor
     with 50-digit arithmetic
 
 - TS-023: ONNX operators (ONNX operator cases)
-  - Covers: 212 models of one node against ONNX Runtime, for opsets 13 to 20: pooling, shape
+  - Covers: 366 models of one node against ONNX Runtime, for opsets 13 to 20: pooling, shape
     operators, nearest-neighbour resize, reductions, activations, element-wise operators,
     the layers of a classifier, matrix products, transposed convolution, padding, LSTM, GRU,
-    instance normalization and
-    the operators of a transformer block;
+    instance normalization, the operators of a transformer block, boolean values, integer
+    tensors with exact values, and the index operators `TopK`, `GatherElements` and `GatherND`;
     the model file is stored with each case
   - Note: requires `onnxruntime` and `onnx`
 
