@@ -254,6 +254,36 @@ Rules a consumer can rely on:
 - A consumer should treat an operator or an opset it does not support as a case it does not
   cover, and say so, instead of passing it.
 
+## Exported model cases
+
+A file whose `general.name` is `onnx.exported_model` is an *exported model case*: a whole network
+as an exporter wrote it, and what ONNX Runtime computes with it. Layout, naming and encoding are
+the same as above.
+
+| Item | Meaning |
+|---|---|
+| `general.name` | `onnx.exported_model` |
+| `op.model` (string, required) | The model file, an ONNX `ModelProto`, as lower-case hexadecimal digits, two per byte. It is the file the reference ran |
+| `op.opset` (int, required) | The version of the default operator set (`ai.onnx`) the model declares in `opset_import` |
+| `op.operators` (string, required) | The operators of the model and the number of their nodes, sorted by name: `Add:2 Clip:4 Concat:6` |
+| `input_0` | The value of the graph input named `input_0`, float32 |
+| `result` | The value of the graph output named `result`, float32 |
+
+Rules a consumer can rely on:
+
+- The model has one graph input, `input_0`, and one graph output, `result`, both float32 and
+  both with a declared shape without a symbolic dimension.
+- The model declares no shape for a value inside the graph: a consumer has to work them out.
+- Every value that is not computed from `input_0` is an initializer or the output of a
+  `Constant` node; a consumer takes them from the model, not from the case.
+- The model is the file the exporter wrote, unchanged, and is valid for its opset: the
+  producer checks it with `onnx.checker` before it runs.
+- The largest absolute value of `result` is between 0.1 and 100.
+- `op.model` can be longer than 65535 characters, which is the limit of a string constant in a
+  class file: a consumer that keeps the cases as source code has to split it.
+- A consumer should treat an operator or an opset it does not support as a case it does not
+  cover, and say so, instead of passing it.
+
 ## Where a reference value comes from
 
 A stored value is the reference, and a consumer does not need to know how it was made. A suite

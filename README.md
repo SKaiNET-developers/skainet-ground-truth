@@ -108,6 +108,11 @@ The PyTorch portion of this repository includes several test suites under `pytor
     tensors with exact values, the index operators `TopK`, `GatherElements`, `GatherND` and
     `ScatterND`, `NonMaxSuppression` and `RoiAlign`;
     the model file is stored with each case
+- TS-026: networks exported to ONNX (exported model cases)
+  - Covers: the fixed-shape part of an SSDlite-style and of a RetinaNet-style detector (narrow
+    backbone, feature pyramid, heads), written by `torch.onnx.export` at opsets 13 and 17,
+    against ONNX Runtime: the forms an exporter writes around the operators of TS-023;
+    the model file is stored with each case
   - Note: requires `onnxruntime` and `onnx`
 
 - TS-024: Comparisons, logic and where (operation cases; where with gradients)
