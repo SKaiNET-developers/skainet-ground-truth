@@ -18,11 +18,13 @@ OP_TYPE = "onnx.exported_model"
 
 
 def seeded(module, seed):
-    """Give `module` weights that are the same on every run, and put it in inference mode.
+    """Give `module` weights that are the same on every run and every machine, and put it in
+    inference mode.
 
-    Convolutions keep the initializer of PyTorch, drawn from a generator with this seed. A
-    batch normalization gets running statistics and an affine part that are not the identity,
-    so that folding it into the convolution before it changes the weights.
+    Every weight and bias is drawn from a generator with this seed and scaled by one
+    multiplication, which gives the same float32 on every CPU. The networks hold nothing the
+    exporter computes with (see `conv_act` in `networks.py`), so the stored model holds these
+    values unchanged.
     """
     generator = torch.Generator().manual_seed(seed)
     with torch.no_grad():
@@ -30,14 +32,9 @@ def seeded(module, seed):
             if isinstance(layer, nn.Conv2d):
                 bound = (6.0 / (layer.weight[0].numel())) ** 0.5
                 layer.weight.copy_((torch.rand(layer.weight.shape, generator=generator) * 2 - 1) * bound)
-                if layer.bias is not None:
-                    layer.bias.copy_((torch.rand(layer.bias.shape, generator=generator) * 2 - 1) * 0.1)
-            elif isinstance(layer, nn.BatchNorm2d):
-                channels = layer.num_features
-                layer.weight.copy_(torch.rand(channels, generator=generator) * 0.5 + 0.75)
-                layer.bias.copy_((torch.rand(channels, generator=generator) * 2 - 1) * 0.1)
-                layer.running_mean.copy_((torch.rand(channels, generator=generator) * 2 - 1) * 0.1)
-                layer.running_var.copy_(torch.rand(channels, generator=generator) * 0.5 + 0.75)
+                layer.bias.copy_((torch.rand(layer.bias.shape, generator=generator) * 2 - 1) * 0.1)
+            elif isinstance(layer, nn.modules.batchnorm._BatchNorm):
+                raise ValueError("a batch normalization is folded by the exporter, see conv_act in networks.py")
     return module.eval()
 
 

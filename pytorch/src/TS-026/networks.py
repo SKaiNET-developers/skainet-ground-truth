@@ -10,9 +10,16 @@ ANCHORS = 2
 CLASSES = 3
 
 
-def conv_bn(inputs, outputs, kernel, stride=1, groups=1, activation=None):
-    layers = [nn.Conv2d(inputs, outputs, kernel, stride, kernel // 2, groups=groups, bias=False),
-              nn.BatchNorm2d(outputs)]
+def conv_act(inputs, outputs, kernel, stride=1, groups=1, activation=None):
+    """A convolution with a bias, and an activation where one is given.
+
+    There is no batch normalization in these networks. The exporter folds one into the
+    convolution before it, and that arithmetic rounds differently on another CPU: the weights of
+    the stored model would then differ in their last bit from one machine to the next, and a
+    consumer that checks its copy of the suite against a fresh one would fail. Without it the
+    exporter stores every weight as it was drawn.
+    """
+    layers = [nn.Conv2d(inputs, outputs, kernel, stride, kernel // 2, groups=groups)]
     if activation is not None:
         layers.append(activation())
     return nn.Sequential(*layers)
@@ -37,10 +44,10 @@ class InvertedResidual(nn.Module):
         super().__init__()
         self.residual = stride == 1 and inputs == outputs
         self.body = nn.Sequential(
-            conv_bn(inputs, expanded, 1, activation=activation),
-            conv_bn(expanded, expanded, 3, stride, groups=expanded, activation=activation),
+            conv_act(inputs, expanded, 1, activation=activation),
+            conv_act(expanded, expanded, 3, stride, groups=expanded, activation=activation),
             SqueezeExcite(expanded),
-            conv_bn(expanded, outputs, 1),
+            conv_act(expanded, outputs, 1),
         )
 
     def forward(self, x):
@@ -75,7 +82,7 @@ class MobileDetectorBody(nn.Module):
 
     def __init__(self):
         super().__init__()
-        self.stem = conv_bn(3, 8, 3, 2, activation=nn.Hardswish)
+        self.stem = conv_act(3, 8, 3, 2, activation=nn.Hardswish)
         self.stage1 = InvertedResidual(8, 16, 12, 2, nn.ReLU)
         self.stage2 = nn.Sequential(InvertedResidual(12, 32, 16, 2, nn.Hardswish),
                                     InvertedResidual(16, 32, 16, 1, nn.Hardswish))
@@ -83,7 +90,7 @@ class MobileDetectorBody(nn.Module):
         self.pyramid = Pyramid([16, 24], 16)
 
         def head(outputs):
-            return nn.Sequential(conv_bn(16, 16, 3, groups=16, activation=nn.ReLU6), nn.Conv2d(16, outputs, 1))
+            return nn.Sequential(conv_act(16, 16, 3, groups=16, activation=nn.ReLU6), nn.Conv2d(16, outputs, 1))
 
         self.classes = nn.ModuleList(head(ANCHORS * CLASSES) for _ in range(2))
         self.boxes = nn.ModuleList(head(ANCHORS * 4) for _ in range(2))
@@ -101,10 +108,10 @@ class Bottleneck(nn.Module):
 
     def __init__(self, inputs, middle, outputs, stride):
         super().__init__()
-        self.body = nn.Sequential(conv_bn(inputs, middle, 1, activation=nn.ReLU),
-                                  conv_bn(middle, middle, 3, stride, activation=nn.ReLU),
-                                  conv_bn(middle, outputs, 1))
-        self.shortcut = None if stride == 1 and inputs == outputs else conv_bn(inputs, outputs, 1, stride)
+        self.body = nn.Sequential(conv_act(inputs, middle, 1, activation=nn.ReLU),
+                                  conv_act(middle, middle, 3, stride, activation=nn.ReLU),
+                                  conv_act(middle, outputs, 1))
+        self.shortcut = None if stride == 1 and inputs == outputs else conv_act(inputs, outputs, 1, stride)
 
     def forward(self, x):
         return F.relu(self.body(x) + (x if self.shortcut is None else self.shortcut(x)))
@@ -116,7 +123,7 @@ class ResidualDetectorBody(nn.Module):
 
     def __init__(self):
         super().__init__()
-        self.stem = nn.Sequential(conv_bn(3, 8, 7, 2, activation=nn.ReLU), nn.MaxPool2d(3, 2, 1))
+        self.stem = nn.Sequential(conv_act(3, 8, 7, 2, activation=nn.ReLU), nn.MaxPool2d(3, 2, 1))
         self.layer1 = nn.Sequential(Bottleneck(8, 4, 16, 1), Bottleneck(16, 4, 16, 1))
         self.layer2 = Bottleneck(16, 8, 24, 2)
         self.layer3 = Bottleneck(24, 8, 32, 2)
