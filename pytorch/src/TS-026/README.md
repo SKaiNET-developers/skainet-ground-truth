@@ -10,7 +10,6 @@ reference for the forms an exporter writes around them, which a model of one nod
 - `interpolate(size=...)` is a `Resize` with `sizes`, computed from a `Shape`, a `Slice` and a
   `Concat`, and by a factor that is not a whole number;
 - a `Reshape` to a shape that is put together from a `Shape`, a `Gather` and constants;
-- a batch normalization is folded into the convolution before it;
 - more than a hundred nodes in a row, so that an error of one of them reaches the result.
 
 Reference: ONNX Runtime (`onnxruntime`, CPU provider), on the file the exporter wrote. The
@@ -37,11 +36,15 @@ model has one output of `[1, positions, classes + 4]`.
 What keeps the suite small and its values useful:
 - **Narrow networks, built in code.** 8 to 48 channels; a model file is 80 to 110 kB. Nothing is
   downloaded, and no pretrained weight is used or stored.
-- **Seeded weights.** `seeded` draws every weight from a generator with a fixed seed. A batch
-  normalization gets statistics and an affine part that are not the identity. A case fails in
-  the generator when its largest result is not between 0.1 and 100: with the default
-  initializers a deep network gives results of the order 1e-15, which compare as equal to
-  anything.
+- **Seeded weights, stored as drawn.** `seeded` draws every weight from a generator with a
+  fixed seed. A case fails in the generator when its largest result is not between 0.1 and
+  100: with the default initializers a deep network gives results of the order 1e-15, which
+  compare as equal to anything.
+- **No batch normalization.** The exporter folds one into the convolution before it, and that
+  arithmetic rounds differently on another CPU, so the bytes of the model would depend on the
+  machine that generated the suite. The convolutions have a bias in its place. With that, the
+  model of a case is the same file wherever it is generated; its result is not, to the last
+  bit, and is compared with a tolerance like every other result.
 - **A 40x40 picture.** The maps of the pyramid are 10x10, 5x5 and 3x3, so a resize is by a
   factor that is not a whole number. A larger picture would also not fit a consumer that keeps
   the cases as source code.
