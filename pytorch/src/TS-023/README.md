@@ -77,6 +77,11 @@ Use Cases (UC files):
 - UC-017: `RoiAlign` with both modes and both coordinate forms, fixed and adaptive numbers of
   sample points, a scale, regions past the border of the map, regions that are a point and
   with flipped corners, and the form of opsets 13 to 15 (25 cases)
+- UC-018: `Round` with halves of both signs and parities, `ArgMin` with its positions as
+  int64, over each axis, with equal values and with `select_last_index`, `ReduceProd` in both
+  forms of its axes, with zeros and of integers, `CumSum` along each axis, of integers, and
+  in its `reverse` and `exclusive` forms, and `Mod` with every pair of signs, with and
+  without `fmod`, of int64, int32 and float values (42 cases)
 
 How to run:
 - From the `pytorch` directory with your environment activated: `gt src/TS-023 results`
@@ -86,6 +91,9 @@ Notes:
   implementation an absolute and a relative tolerance of `1e-5` are enough. An integer result
   is exact.
 - No integer case overflows or divides by zero: the standard does not say what either gives.
+- `Mod` with `fmod=1` of integers: ONNX Runtime computes it in float64, so beyond 2^53 its
+  result is not the remainder ((2^53 + 1) mod 2 gives 0). The integer cases with `fmod` stay
+  within 2^53; those without it go beyond and are exact.
 - `TopK` with equal values gives the one at the lower position first, for the largest and for
   the smallest; the standard says so, and the cases with equal values hold it. There is no
   case with `sorted = 0`: the order of such a result is not defined.
