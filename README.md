@@ -143,6 +143,16 @@ has its own runner, which works like `gt`, and its own Docker image.
 
 To run them: see [`llamacpp/README.md`](llamacpp/README.md).
 
+## Hugging Face Test Suites Overview
+
+The [`huggingface`](huggingface/README.md) module holds the suites whose reference is the model
+code of `transformers`. It uses the same runner as `pytorch` with a newer PyTorch, and has its own
+Docker image.
+
+- TS-201: Qwen 3.5 layers
+  - Covers: partial rotary embedding, gated attention and Gated DeltaNet (equal and grouped
+    heads, one call and two calls with carried state)
+
 ## SafeTensors reference
 
 The `pytorch` image also carries the `safetensors` library and two commands around it:
