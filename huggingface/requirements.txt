@@ -1,0 +1,3 @@
+gradienttracer @ git+https://github.com/SKaiNET-developers/gradienttracer.git
+transformers==5.27.1
+torch==2.16.0
