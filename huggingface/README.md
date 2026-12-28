@@ -36,3 +36,5 @@ uv pip install --override overrides.txt -r requirements.txt
 - TS-201: Qwen 3.5 layers
   - Covers: partial rotary embedding, gated attention and Gated DeltaNet, with equal and with
     grouped heads, in one call and in two calls with carried state
+- [TS-202](src/TS-202/README.md) covers LiquidAI d1-2B causal window boundaries and
+  direct question isolation in packed full attention.
